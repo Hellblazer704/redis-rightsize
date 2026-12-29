@@ -139,7 +139,7 @@ func TestCaptureStopsBeforeFloodingTheServer(t *testing.T) {
 			}
 		}
 	}()
-	why := control(ctx, ctl, Options{MaxBacklog: 4 << 20}, id, nil, nil, new(int64))
+	why := control(ctx, ctl, Options{MaxBacklog: 4 << 20}, id, nil, nil, new(int64), new([]string))
 	if !strings.Contains(why, "buffering") {
 		t.Errorf("control returned %q", why)
 	}

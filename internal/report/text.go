@@ -102,7 +102,7 @@ func Validation(out io.Writer, r *validate.Result) error {
 	if err := tw.Flush(); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "\nredis-server %s, key sample %.3g%%\nmean absolute error %.2f points, worst %.2f points\n",
+	fmt.Fprintf(out, "\nserver: %s, key sample %.3g%%\nmean absolute error %.2f points, worst %.2f points\n",
 		r.RedisVersion, r.SampleRate*100, r.MeanAbsError*100, r.MaxAbsError*100)
 	for _, n := range names {
 		fmt.Fprintf(out, "  with %-20s mean %.2f, worst %.2f\n", n+":", r.AblationMAE[n]*100, r.AblationMax[n]*100)

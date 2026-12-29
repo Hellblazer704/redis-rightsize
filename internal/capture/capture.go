@@ -103,12 +103,13 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	// Client buffers count towards maxmemory. The least seen while traffic
 	// flows is the working level; more is backlog that this capture causes.
 	var clients int64
+	var samples []string
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		defer close(results)
-		if why := control(runCtx, ctl, opt, monID, probes, results, &clients); why != "" {
+		if why := control(runCtx, ctl, opt, monID, probes, results, &clients, &samples); why != "" {
 			stopped = why
 			cancel()
 		}
@@ -130,7 +131,7 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	if err != nil {
 		return sum, err
 	}
-	after, err := ctl.Info("stats", "memory", "latencystats")
+	after, err := ctl.Info("server", "stats", "memory", "latencystats")
 	if err != nil {
 		return sum, fmt.Errorf("INFO after the capture: %w", err)
 	}
@@ -139,6 +140,10 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	if sum.LiveHits >= 0 && sum.LiveMis >= 0 { // negative after CONFIG RESETSTAT
 		meta["live_hits"] = strconv.FormatInt(sum.LiveHits, 10)
 		meta["live_misses"] = strconv.FormatInt(sum.LiveMis, 10)
+		// Running totals let the analysis compare the same stretch of time that it
+		// counts, leaving out its warm-up.
+		samples = append(samples, after["server_time_usec"]+":"+after["keyspace_hits"]+":"+after["keyspace_misses"])
+		meta["live_samples"] = strings.Join(samples, " ")
 		meta["live_evicted_keys"] = strconv.FormatInt(delta("evicted_keys"), 10)
 	}
 	if base := num(before, "used_memory_startup"); base > 0 {
@@ -208,8 +213,9 @@ func overhead(c *resp.Conn) (total int64) {
 
 // control owns the second connection: it probes key sizes and watches how far
 // behind the MONITOR reader is.
-func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed, clients *int64) string {
+func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed, clients *int64, samples *[]string) string {
 	id, _ := monID.(int64)
+	every, next := max(opt.Duration/50, time.Second), time.Now()
 	watch := time.NewTicker(250 * time.Millisecond)
 	defer watch.Stop()
 	var tick <-chan time.Time
@@ -224,6 +230,12 @@ func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <
 		case <-ctx.Done():
 			return ""
 		case <-watch.C:
+			if now := time.Now(); now.After(next) {
+				next = now.Add(every)
+				if info, err := c.Info("server", "stats"); err == nil && info["server_time_usec"] != "" {
+					*samples = append(*samples, info["server_time_usec"]+":"+info["keyspace_hits"]+":"+info["keyspace_misses"])
+				}
+			}
 			if n := overhead(c); n > 0 && (*clients == 0 || n < *clients) {
 				*clients = n
 			}

@@ -52,7 +52,10 @@ func StartServer(ctx context.Context, binary string, args ...string) (*Server, e
 			info, err := c.Info("server")
 			c.Close()
 			if err == nil {
-				s.Version = info["redis_version"]
+				s.Version = "redis " + info["redis_version"]
+				if v := info["valkey_version"]; v != "" {
+					s.Version = "valkey " + v
+				}
 				return s, nil
 			}
 		}

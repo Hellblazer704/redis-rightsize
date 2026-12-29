@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/Hellblazer704/redis-rightsize/internal/model"
@@ -258,6 +259,7 @@ func pass(open Source, sopt stream.Options, warmAt int64, parallel int, sims []*
 		if n == warmAt {
 			warmed = true
 			st.readsBefore = a.Reads
+			st.warmTime = in.Time
 			b.warm = len(b.ev)
 		}
 		n++
@@ -294,6 +296,7 @@ func pass(open Source, sopt stream.Options, warmAt int64, parallel int, sims []*
 type passStats struct {
 	reads, cold            int64 // sampled, after warm-up
 	readsBefore, fullReads int64 // all reads
+	warmTime               int64 // when counting began, on the server's clock
 }
 
 // hitRate applies the SHARDS-adj correction. A spatial sample that happens to
@@ -379,7 +382,7 @@ func Run(open Source, opt Options) (*Result, error) {
 		}
 	}
 	var liveSim *sim.Sim
-	if l := liveFrom(sv.meta); l != nil {
+	if l := liveFrom(sv.meta, st.warmTime); l != nil {
 		c := base
 		c.Policy, c.MaxMemory = sim.Policy(l.Policy), l.MaxMemory
 		liveSim = sim.New(c)
@@ -434,7 +437,9 @@ func Sizes(baseline, footprint int64, n int) []int64 {
 	return out
 }
 
-func liveFrom(m trace.Meta) *Live {
+// liveFrom reads what the server counted from the given time to the end of the
+// capture, or over the whole capture if it left no running totals.
+func liveFrom(m trace.Meta, from int64) *Live {
 	hits, ok1 := m.Float("live_hits")
 	misses, ok2 := m.Float("live_misses")
 	if !ok1 || !ok2 || hits+misses == 0 {
@@ -443,6 +448,21 @@ func liveFrom(m trace.Meta) *Live {
 	p, err := sim.ParsePolicy(m["live_policy"])
 	if err != nil {
 		return nil
+	}
+	var h0, m0, h1, m1 int64
+	started := false
+	for _, f := range strings.Fields(m["live_samples"]) {
+		var t, h, mi int64
+		if n, _ := fmt.Sscanf(f, "%d:%d:%d", &t, &h, &mi); n != 3 {
+			continue
+		}
+		if t <= from {
+			h0, m0, started = h, mi, true
+		}
+		h1, m1 = h, mi
+	}
+	if started && h1 >= h0 && m1 >= m0 && h1+m1 > h0+m0 {
+		hits, misses = float64(h1-h0), float64(m1-m0)
 	}
 	mm, _ := m.Float("live_maxmemory")
 	ev, _ := m.Float("live_evicted_keys")
