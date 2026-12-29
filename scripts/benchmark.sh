@@ -22,7 +22,7 @@ check() { # name policies extra-flags...
   shift 2
   [ -z "$only" ] || [[ " $only " == *" $name "* ]] || return 0
   echo "== $name"
-  "$bin" validate "$work/$name.csv.gz" -policies "$policies" -ablate \
+  "$bin" validate "$work/${trace:-$name}.csv.gz" -policies "$policies" -ablate \
     -json "$out/$name.json" "$@" | tee "$out/$name.txt"
 }
 
@@ -47,7 +47,7 @@ check zipf allkeys-lru,allkeys-lfu,allkeys-random
 check scan allkeys-lru,allkeys-lfu,allkeys-random
 check ttl allkeys-lru,allkeys-lfu,volatile-ttl
 # A million keys, of which the prediction simulates a tenth.
-check large allkeys-lru,allkeys-lfu -points 3 -sample 0.1 -parallel 2
+check large allkeys-lru,allkeys-lfu -points 3 -sample 0.1
 # Twitter's samples run from two minutes to six days, so time and TTLs are
 # compressed together.
 check twitter052 allkeys-lru,allkeys-lfu,volatile-ttl -speed 3

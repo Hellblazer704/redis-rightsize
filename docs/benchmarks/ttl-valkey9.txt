@@ -1,0 +1,15 @@
+       policy  maxmemory  predicted  measured  error  ignore TTLs  payload bytes only  textbook LRU
+  allkeys-lru     1.9 MB     19.19%    18.63%  +0.56       19.53%              27.21%        21.52%
+  allkeys-lru     3.8 MB     27.96%    27.86%  +0.10       28.40%              32.92%        29.84%
+  allkeys-lru    11.1 MB     39.50%    39.57%  -0.08       40.64%              42.91%        39.91%
+  allkeys-lru    38.3 MB     51.39%    51.40%  -0.01       59.37%              51.39%        51.39%
+  allkeys-lfu     1.9 MB     26.84%    26.49%  +0.36       27.61%              32.88%             -
+  allkeys-lfu     3.8 MB     33.41%    33.29%  +0.12       34.06%              36.86%             -
+  allkeys-lfu    11.1 MB     41.46%    41.30%  +0.16       43.11%              44.02%             -
+  allkeys-lfu    38.3 MB     51.39%    51.40%  -0.02       59.36%              51.39%             -
+
+redis-server 7.2.4, key sample 100%
+mean absolute error 0.18 points, worst 0.56 points
+  with ignore TTLs:         mean 2.77, worst 7.96
+  with payload bytes only:  mean 3.71, worst 8.58
+  with textbook LRU:        mean 1.30, worst 2.89
