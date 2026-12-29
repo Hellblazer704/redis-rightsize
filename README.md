@@ -5,6 +5,14 @@ see what your hit rate would be at every `maxmemory`, before you change anything
 
 [![ci](https://github.com/Hellblazer704/redis-rightsize/actions/workflows/ci.yml/badge.svg)](https://github.com/Hellblazer704/redis-rightsize/actions/workflows/ci.yml)
 
+> [!WARNING]
+> **Known issue in v0.1.0: do not trust its predictions for a Redis that was already
+> running when you started recording.** Keys cached before the recording are treated
+> as if they did not exist, so predicted hit rates come out far too low. In one test
+> v0.1.0 predicted 39.5% where the server measured 74.5%. The 124 accuracy comparisons
+> below all start from an empty cache, so they do not cover this case. A fix is in
+> progress for v0.1.1. A large gap on the "check" line is a sign of this bug.
+
 ```console
 $ redis-rightsize capture -url redis://cache:6379 -duration 60s
 $ redis-rightsize analyze trace.csv.gz
