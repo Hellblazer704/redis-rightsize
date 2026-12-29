@@ -100,6 +100,10 @@ func Calibrate(c *resp.Conn) (model.Memory, error) {
 	if _, err := c.Do("FLUSHALL"); err != nil {
 		return model.Memory{}, err
 	}
+	// Forget the commands used so far: each keeps a latency histogram.
+	if _, err := c.Do("CONFIG", "RESETSTAT"); err != nil {
+		return model.Memory{}, err
+	}
 	// Grow the client's buffers to their working size before reading the
 	// baseline, since they count towards used_memory.
 	for range 4 * Depth {
@@ -113,13 +117,16 @@ func Calibrate(c *resp.Conn) (model.Memory, error) {
 			return model.Memory{}, err
 		}
 	}
-	info, err := c.Info("memory")
+	info, err := c.Info("latencystats", "memory")
 	if err != nil {
 		return model.Memory{}, err
 	}
 	used, err := strconv.ParseInt(info["used_memory"], 10, 64)
 	if err != nil {
 		return model.Memory{}, errors.New("INFO memory has no used_memory")
+	}
+	if model.Histograms(info) > 0 {
+		used += model.HistogramBytes // for SET, which a replay also runs
 	}
 	m := model.Memory{Baseline: used}
 	m.Quantum, m.PerKey, _ = model.Calibrate(obs)

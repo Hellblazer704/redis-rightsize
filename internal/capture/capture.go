@@ -100,12 +100,15 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	probes := make(chan probe, 1024)
 	results := make(chan probed, 1024)
 	var stopped string
+	// Client buffers count towards maxmemory. The least seen while traffic
+	// flows is the working level; more is backlog that this capture causes.
+	var clients int64
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		defer close(results)
-		if why := control(runCtx, ctl, opt, monID, probes, results); why != "" {
+		if why := control(runCtx, ctl, opt, monID, probes, results, &clients); why != "" {
 			stopped = why
 			cancel()
 		}
@@ -127,7 +130,7 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	if err != nil {
 		return sum, err
 	}
-	after, err := ctl.Info("stats", "memory")
+	after, err := ctl.Info("stats", "memory", "latencystats")
 	if err != nil {
 		return sum, fmt.Errorf("INFO after the capture: %w", err)
 	}
@@ -137,6 +140,10 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 		meta["live_hits"] = strconv.FormatInt(sum.LiveHits, 10)
 		meta["live_misses"] = strconv.FormatInt(sum.LiveMis, 10)
 		meta["live_evicted_keys"] = strconv.FormatInt(delta("evicted_keys"), 10)
+	}
+	if base := num(before, "used_memory_startup"); base > 0 {
+		base += clients + model.Histograms(after)*model.HistogramBytes
+		meta["baseline_bytes"] = strconv.FormatInt(base, 10)
 	}
 	meta["live_used_memory"] = after["used_memory"]
 	meta["mem_fragmentation_ratio"] = after["mem_fragmentation_ratio"]
@@ -178,26 +185,30 @@ func serverMeta(c *resp.Conn, info map[string]string) trace.Meta {
 			}
 		}
 	}
-	base := num(info, "used_memory_startup")
-	if v, err := c.Do("MEMORY", "STATS"); err == nil {
-		kv, _ := v.([]any)
-		for i := 0; i+1 < len(kv); i += 2 {
-			name, _ := kv[i].([]byte)
-			n, ok := kv[i+1].(int64)
-			if ok && (string(name) == "clients.normal" || string(name) == "lua.caches" || string(name) == "functions.caches") {
-				base += n
-			}
+	return m
+}
+
+// overhead is the memory held by clients and scripts, or 0 if the server will
+// not say.
+func overhead(c *resp.Conn) (total int64) {
+	v, err := c.Do("MEMORY", "STATS")
+	if err != nil {
+		return 0
+	}
+	kv, _ := v.([]any)
+	for i := 0; i+1 < len(kv); i += 2 {
+		name, _ := kv[i].([]byte)
+		n, ok := kv[i+1].(int64)
+		if ok && (string(name) == "clients.normal" || string(name) == "lua.caches" || string(name) == "functions.caches") {
+			total += n
 		}
 	}
-	if base > 0 {
-		m["baseline_bytes"] = strconv.FormatInt(base, 10)
-	}
-	return m
+	return total
 }
 
 // control owns the second connection: it probes key sizes and watches how far
 // behind the MONITOR reader is.
-func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed) string {
+func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed, clients *int64) string {
 	id, _ := monID.(int64)
 	watch := time.NewTicker(250 * time.Millisecond)
 	defer watch.Stop()
@@ -213,6 +224,9 @@ func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <
 		case <-ctx.Done():
 			return ""
 		case <-watch.C:
+			if n := overhead(c); n > 0 && (*clients == 0 || n < *clients) {
+				*clients = n
+			}
 			if id == 0 || opt.MaxBacklog <= 0 {
 				continue
 			}

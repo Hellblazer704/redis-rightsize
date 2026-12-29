@@ -5,7 +5,10 @@
 // 72 to 80 bytes, so a payload-only estimate is badly wrong for small objects.
 package model
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 // Struct sizes for 64-bit Redis 7.0 (dict.h, server.h, sds.h).
 const (
@@ -14,6 +17,22 @@ const (
 	embstrMax      = 44 // OBJ_ENCODING_EMBSTR_SIZE_LIMIT
 	pointerBytes   = 8
 )
+
+// HistogramBytes is what Redis 7 allocates the first time each distinct command
+// runs, for its latency histogram. INFO and MEMORY STATS do not itemise it, but
+// it counts towards maxmemory: 20 commands cost half a megabyte.
+const HistogramBytes = 24688
+
+// Histograms counts the commands that have one, given INFO latencystats.
+// Servers without latency tracking report none.
+func Histograms(info map[string]string) (n int64) {
+	for k := range info {
+		if strings.HasPrefix(k, "latency_percentiles_usec_") {
+			n++
+		}
+	}
+	return n
+}
 
 // Memory describes one server's allocation behaviour.
 type Memory struct {
@@ -146,7 +165,7 @@ func Calibrate(obs []Observation) (quantum, perKey int, ok bool) {
 		}
 		sort.Ints(diffs)
 		med := diffs[len(diffs)/2]
-		var err int
+		err := max(med, -med) // between equal fits, prefer the one with no correction
 		for _, d := range diffs {
 			err += max(d-med, med-d)
 		}
