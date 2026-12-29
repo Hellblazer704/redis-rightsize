@@ -142,7 +142,6 @@ type Sim struct {
 	expSlots    int64
 	now         int64
 	nextTick    int64
-	cursor      int
 	started     bool
 	missed      []uint64 // bitset: last read of the key missed
 	counting    bool
@@ -471,22 +470,19 @@ func (s *Sim) advance(t int64) {
 }
 
 // expireCycle is activeExpireCycle: check 20 keys, and go again while more than
-// 10% of them had expired.
+// 10% of them had expired. Redis walks its hash table, whose order has nothing
+// to do with age. The vol slice is roughly in order of age, so walking that
+// instead would meet runs of fresh keys and stop early; pick at random.
 func (s *Sim) expireCycle() {
 	for len(s.vol) > 0 {
 		n := min(expirePerLoop, len(s.vol))
 		expired := 0
 		for i := 0; i < n && len(s.vol) > 0; i++ {
-			if s.cursor >= len(s.vol) {
-				s.cursor = 0
-			}
-			id := s.vol[s.cursor]
+			id := s.vol[s.rng.IntN(len(s.vol))]
 			if s.now/1000 > s.entries[id].expireAt/1000 {
-				s.remove(id) // moves another key under the cursor
+				s.remove(id)
 				s.Stats.Expired++
 				expired++
-			} else {
-				s.cursor++
 			}
 		}
 		if expired*100/n <= acceptableStal {

@@ -7,7 +7,7 @@ To work on the code you need Go 1.24 or later and a `redis-server` on the PATH.
 
     go test ./...                      # integration tests start private servers
     REDIS_SERVER=/path/to/redis-server go test ./...
-    scripts/benchmark.sh /tmp/results  # the accuracy benchmark, about 25 minutes
+    scripts/benchmark.sh /tmp/results  # the accuracy benchmark, about 40 minutes
 
 A change to `internal/sim`, `internal/stream` or `internal/model` should come
 with benchmark results from before and after. If you copy behaviour from the

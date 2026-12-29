@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reproduces docs/benchmarks: predicted against measured hit rates on a real
-# redis-server. Takes about 20 minutes on 4 cores.
+# redis-server. Takes about 40 minutes on 4 cores.
 #
 #   scripts/benchmark.sh [OUTPUT_DIR]
 #
@@ -52,4 +52,9 @@ check large allkeys-lru,allkeys-lfu -points 3 -sample 0.1 -parallel 2
 # compressed together.
 check twitter052 allkeys-lru,allkeys-lfu,volatile-ttl -speed 3
 check twitter006 allkeys-lru,allkeys-lfu,volatile-ttl -speed 5
-check twitter050 allkeys-lru,allkeys-lfu,volatile-ttl -speed 5000
+check twitter050 allkeys-lru,allkeys-lfu,volatile-ttl -speed 5000 -points 4
+
+# Other servers: OTHER_SERVERS="redis8=/path/redis-server valkey9=/path/valkey-server"
+for s in ${OTHER_SERVERS:-}; do
+  trace=ttl check "ttl-${s%%=*}" allkeys-lru,allkeys-lfu -points 4 -redis-server "${s#*=}"
+done

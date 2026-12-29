@@ -162,6 +162,18 @@ func TestActiveExpiryReclaimsUnreadKeys(t *testing.T) {
 	}
 }
 
+func TestActiveExpiryKeepsUpWithSteadyChurn(t *testing.T) {
+	// 10,000 short-lived keys per second, never read again. About 1000 are live
+	// at any time; Redis keeps the stale ones near 10%, plus one cycle's worth.
+	var ev []stream.Event
+	for id := range uint32(100_000) {
+		ev = append(ev, write(int64(id)*100, id, 100))
+	}
+	if s := play(Config{Policy: NoEviction, Memory: model.Default()}, ev); s.Stats.EndKeys > 3500 {
+		t.Errorf("%d keys resident, want 2000 to 3000", s.Stats.EndKeys)
+	}
+}
+
 func TestRefillWriteOnlyAppliesAfterAMiss(t *testing.T) {
 	refill := write(10, 1, 50_000)
 	refill.IsRefill = true
