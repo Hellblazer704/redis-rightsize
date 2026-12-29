@@ -1,25 +1,25 @@
         policy  maxmemory  predicted  measured  error  ignore TTLs  payload bytes only  textbook LRU
-   allkeys-lru     1.7 MB     19.20%    18.89%  +0.31       19.57%              26.60%        21.53%
-   allkeys-lru     2.7 MB     24.21%    23.99%  +0.22       24.66%              29.90%        26.45%
-   allkeys-lru     4.7 MB     30.08%    30.11%  -0.03       30.52%              34.81%        31.73%
-   allkeys-lru     9.3 MB     37.04%    37.02%  +0.02       37.88%              41.17%        37.68%
-   allkeys-lru    19.3 MB     44.64%    44.61%  +0.03       46.83%              48.45%        44.80%
-   allkeys-lru    41.5 MB     51.39%    51.39%  -0.00       59.46%              51.39%        51.39%
-   allkeys-lfu     1.7 MB     26.76%    26.62%  +0.14       27.61%              32.42%             -
-   allkeys-lfu     2.7 MB     30.74%    30.53%  +0.21       31.40%              34.74%             -
-   allkeys-lfu     4.7 MB     35.05%    34.87%  +0.17       35.57%              38.16%             -
-   allkeys-lfu     9.3 MB     39.68%    39.66%  +0.02       41.01%              42.75%             -
-   allkeys-lfu    19.3 MB     45.53%    45.84%  -0.31       48.23%              48.85%             -
-   allkeys-lfu    41.5 MB     51.39%    51.39%  -0.00       59.46%              51.39%             -
-  volatile-ttl     1.7 MB      8.49%     8.64%  -0.15       19.35%              12.53%             -
-  volatile-ttl     2.7 MB     11.44%    11.55%  -0.12       23.72%              14.52%             -
-  volatile-ttl     4.7 MB     14.98%    15.00%  -0.02       29.34%              17.67%             -
-  volatile-ttl     9.3 MB     20.28%    20.30%  -0.02       36.33%              28.38%             -
-  volatile-ttl    19.3 MB     45.66%    45.65%  +0.01       45.74%              50.95%             -
-  volatile-ttl    41.5 MB     51.39%    51.39%  -0.00       59.39%              51.39%             -
+   allkeys-lru     1.9 MB     20.55%    20.13%  +0.41       21.16%              30.62%        23.17%
+   allkeys-lru     3.0 MB     27.79%    27.45%  +0.33       28.55%              36.50%        30.66%
+   allkeys-lru     5.5 MB     37.56%    37.31%  +0.26       38.54%              45.46%        40.21%
+   allkeys-lru    10.9 MB     50.03%    49.95%  +0.08       52.44%              57.10%        51.69%
+   allkeys-lru    22.9 MB     62.64%    62.52%  +0.11       70.09%              67.79%        62.95%
+   allkeys-lru    49.5 MB     72.42%    72.42%  +0.00       89.21%              72.42%        72.42%
+   allkeys-lfu     1.9 MB     30.03%    29.62%  +0.42       33.52%              38.09%             -
+   allkeys-lfu     3.0 MB     35.98%    35.86%  +0.12       40.27%              42.26%             -
+   allkeys-lfu     5.5 MB     43.13%    43.14%  -0.01       48.80%              48.58%             -
+   allkeys-lfu    10.9 MB     51.84%    52.01%  -0.18       59.18%              57.23%             -
+   allkeys-lfu    22.9 MB     62.29%    62.74%  -0.45       72.68%              67.77%             -
+   allkeys-lfu    49.5 MB     72.42%    72.63%  -0.20       89.42%              72.42%             -
+  volatile-ttl     1.9 MB      9.13%     9.25%  -0.12       23.93%              12.92%             -
+  volatile-ttl     3.0 MB     12.04%    12.12%  -0.08       30.99%              15.16%             -
+  volatile-ttl     5.5 MB     15.91%    15.93%  -0.02       41.08%              18.56%             -
+  volatile-ttl    10.9 MB     22.92%    22.96%  -0.04       53.81%              37.12%             -
+  volatile-ttl    22.9 MB     57.14%    57.24%  -0.10       70.18%              70.22%             -
+  volatile-ttl    49.5 MB     72.42%    73.07%  -0.65       89.28%              72.42%             -
 
-redis-server 7.0.15, key sample 100%
-mean absolute error 0.10 points, worst 0.31 points
-  with ignore TTLs:         mean 4.92, worst 16.03
-  with payload bytes only:  mean 3.81, worst 8.08
-  with textbook LRU:        mean 1.26, worst 2.64
+server: redis 7.0.15, key sample 100%
+mean absolute error 0.20 points, worst 0.65 points
+  with ignore TTLs:         mean 10.93, worst 30.85
+  with payload bytes only:  mean 6.00, worst 14.16
+  with textbook LRU:        mean 1.88, worst 3.20

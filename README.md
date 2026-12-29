@@ -14,29 +14,29 @@ see what your hit rate would be at every `maxmemory`, before you change anything
 ```console
 $ redis-rightsize capture -url redis://cache:6379 -duration 60s
 $ redis-rightsize analyze trace.csv.gz
-857066 reads over 54s, 239780 distinct keys (simulating 119890, a 50% sample)
-With unlimited memory: 75.11% hit rate, 73.8 MB peak
-Check at today's setting (64.0 MB, allkeys-lru): predicted 75.02%, server reported 74.87%
+239996 reads over 60s, 64473 distinct keys
+With unlimited memory: 76.20% hit rate, 34.8 MB peak (42.5 MB if nothing expired)
+Check at today's setting (no limit, allkeys-lru): predicted 76.20%, server reported 76.32%
 
 allkeys-lru
-     2.6 MB   48.10%  ███████████████████·····················
-     3.2 MB   51.79%  █████████████████████···················
-     4.1 MB   55.20%  ██████████████████████··················
-     5.4 MB   58.39%  ███████████████████████·················
-     7.3 MB   61.02%  ████████████████████████················
-     9.9 MB   63.69%  █████████████████████████···············
-    13.7 MB   66.17%  ██████████████████████████··············
-    19.2 MB   68.70%  ███████████████████████████·············
-    27.0 MB   71.17%  ████████████████████████████············
-    38.2 MB   73.40%  █████████████████████████████···········
-    54.3 MB   74.69%  ██████████████████████████████··········  <- smallest that keeps 74.11%
-    77.4 MB   75.11%  ██████████████████████████████··········
+     2.5 MB   29.45%  ████████████····························
+     2.7 MB   33.04%  █████████████···························
+     3.2 MB   37.16%  ███████████████·························
+     3.7 MB   41.28%  █████████████████·······················
+     4.6 MB   45.30%  ██████████████████······················
+     5.8 MB   49.53%  ████████████████████····················
+     7.5 MB   53.68%  █████████████████████···················
+    10.0 MB   58.08%  ███████████████████████·················
+    13.6 MB   62.30%  █████████████████████████···············
+    18.7 MB   67.27%  ███████████████████████████·············  (at least 66.44%)
+    26.0 MB   71.79%  █████████████████████████████···········  (at least 69.59%)
+    36.4 MB   76.20%  ██████████████████████████████··········  (at least 71.38%)  <- smallest that keeps 75.20%
 ```
 
-The server above held a replay of a real Twitter cache trace with `maxmemory` at 64 MB.
-Read it as: 54 MB would do the same job, and 27 MB would cost four points of hit rate.
-The "check" line is the model's prediction for the current setting, next to what the
-server counted for itself.
+The server above had no memory limit and had been in use for 45 seconds when the recording
+began. Read it as: about 36 MB would be enough, and 19 MB would cost nine points of hit rate.
+"At least" marks sizes where the recording was too short to be sure. The "check" line is the
+model's prediction for the current setting, next to what the server counted for itself.
 
 `analyze -html` writes the same result as a self-contained page:
 
@@ -85,7 +85,8 @@ Six scenarios, including deletes, keys that do not exist, read-modify-write, no 
 Errors are in percentage points of hit rate. The second row is a limit of the method. A
 recording of a server that evicts cannot show which of its misses a larger cache would
 have kept, so predictions above its size come out too low. The output marks them with an
-upper bound, such as `72.09% (at most 94.18%)`, and all 10 measurements fell inside. So trust this
+upper bound, such as `72.09% (at most 94.18%)`, and all 10 measurements fell inside. A separate
+check with another application saw 0.95 at worst in the first row and 2.1 in the second. So trust this
 tool to tell you how far you can **shrink**. To learn what **growing** would bring, read the
 prediction as the least you would get, or raise `maxmemory` first and record then. Raw results:
 [warmstart.txt](docs/benchmarks/warmstart.txt).
@@ -93,9 +94,10 @@ prediction as the least you would get, or raise `maxmemory` first and record the
 ### The cache model on its own
 
 Each prediction was compared with a real `redis-server` that was given the same requests,
-`maxmemory` and policy: 124 comparisons over 9 runs. The mean absolute error is **0.22
-percentage points** of hit rate and the worst is 1.00. 109 of the 124 are within half a
-point.
+`maxmemory` and policy: 124 comparisons over 9 runs. The mean absolute error is **0.34
+percentage points** of hit rate and the worst is 2.68. 101 of the 124 are within half a
+point. (v0.1.0 published 0.22 and 1.00. The checks were rerun for v0.1.1, whose generated and
+imported traces treat expiry and first reads differently, so the two are not like for like.)
 
 ![Predicted hit rates as lines and measured hit rates as dots, for six workloads](docs/accuracy.svg)
 
@@ -103,25 +105,34 @@ Lines are predictions, dots are measurements.
 
 | Workload | Server | Sizes | Points | Mean error | Worst |
 |---|---|---|---:|---:|---:|
-| Zipf | Redis 7.0.15 | 1.8 to 43 MB | 18 | 0.15 | 0.44 |
-| Zipf with scans | Redis 7.0.15 | 2.9 to 100 MB | 18 | 0.40 | 0.96 |
-| Zipf, TTLs of 1 to 8 s | Redis 7.0.15 | 1.8 to 45 MB | 18 | 0.10 | 0.31 |
-| Same | Redis 8.12.2 | 1.6 to 38 MB | 8 | 0.20 | 0.35 |
-| Same | Valkey 9.2.2 | 1.9 to 38 MB | 8 | 0.18 | 0.56 |
-| Zipf, 670,000 keys, 10% simulated | Redis 7.0.15 | 6.8 to 309 MB | 6 | 0.37 | 0.96 |
-| Twitter cluster 52 | Redis 7.0.15 | 2.5 to 82 MB | 18 | 0.20 | 0.95 |
-| Twitter cluster 6 | Redis 7.0.15 | 3.5 to 131 MB | 18 | 0.23 | 1.00 |
-| Twitter cluster 50 | Redis 7.0.15 | 0.1 to 5.3 GB | 12 | 0.16 | 0.39 |
+| Zipf | Redis 7.0.15 | 1.8 to 43 MB | 18 | 0.17 | 0.51 |
+| Zipf with scans | Redis 7.0.15 | 2.8 to 100 MB | 18 | 0.51 | 1.88 |
+| Zipf, TTLs of 1 to 8 s | Redis 7.0.15 | 1.9 to 50 MB | 18 | 0.20 | 0.65 |
+| Same | Redis 8.12.2 | 1.7 to 45 MB | 8 | 0.38 | 0.84 |
+| Same | Valkey 9.2.2 | 2.0 to 46 MB | 8 | 0.31 | 1.12 |
+| Zipf, 670,000 keys, 10% simulated | Redis 7.0.15 | 6.8 to 309 MB | 6 | 0.38 | 1.04 |
+| Twitter cluster 52, 50% simulated | Redis 7.0.15 | 2.5 to 82 MB | 18 | 0.78 | 2.68 |
+| Twitter cluster 6 | Redis 7.0.15 | 3.4 to 131 MB | 18 | 0.14 | 0.51 |
+| Twitter cluster 50, 25% simulated | Redis 7.0.15 | 0.1 to 6.0 GB | 12 | 0.16 | 0.29 |
+
+The two largest errors have known causes:
+
+- **2.68, `volatile-ttl` on cluster 52,** comes from simulating half of the keys. With all of them
+  (`-sample 1`) the worst error for that policy is
+  [0.02 points](docs/benchmarks/twitter052-all-keys.txt). Prefer `-sample 1` for `volatile-ttl`.
+- **1.88, `allkeys-lfu` with scans,** is partly the server's own spread. The same replay measured 0.9
+  points higher in an earlier run. Redis's LFU counters decay on the minute, and replays that
+  start at different points in it probably explain the gap.
 
 Errors are in percentage points. To see which parts of the model earn their place, each was
 removed in turn:
 
 | Model | Mean error | Worst |
 |---|---:|---:|
-| Full | 0.22 | 1.00 |
-| Ignoring TTLs | 1.38 | 16.03 |
-| Counting key and value bytes only | 3.80 | 12.28 |
-| Textbook LRU instead of Redis's (`allkeys-lru` rows only) | 1.31 | 4.38 |
+| Full | 0.34 | 2.68 |
+| Ignoring TTLs | 3.33 | 30.85 |
+| Counting key and value bytes only | 4.46 | 14.16 |
+| Textbook LRU instead of Redis's (`allkeys-lru` rows only, where the full model gives 0.24 and 1.12) | 1.53 | 4.37 |
 
 What this does and does not show:
 
@@ -231,8 +242,8 @@ five alternating rounds ([raw figures](docs/benchmarks/overhead.txt)):
 
 | Load | Without | With `capture` | Change |
 |---|---:|---:|---:|
-| One command at a time | 135,501/s | 130,152/s | -4% |
-| Pipelines of 16 | 804,074/s | 439,818/s | -45% |
+| One command at a time | 137,049/s | 137,994/s | within noise |
+| Pipelines of 16 | 875,657/s | 392,208/s | -55% |
 
 The server, the load generator and `capture` shared the machine, and without pipelining the
 load generator is the limit, so the first row understates the cost to a server that is
@@ -264,7 +275,7 @@ already at full CPU. Plan for the second.
   only; see the results for 8.12 and Valkey 9.2 above.
 - `maxmemory` is not the size of the process. Leave room for fragmentation, and for
   copy-on-write during snapshots.
-- The largest cache checked against a real server was 5.3 GB, and the most keys was 670,000.
+- The largest cache checked against a real server was 6.0 GB, and the most keys was 670,000.
 
 ## Ideas for later
 

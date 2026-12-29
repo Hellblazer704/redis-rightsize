@@ -1,0 +1,10 @@
+        policy  maxmemory  predicted  measured  error
+  volatile-ttl     2.5 MB     25.64%    25.67%  -0.02
+  volatile-ttl     4.4 MB     32.94%    32.95%  -0.01
+  volatile-ttl     8.5 MB     39.99%    39.99%  -0.01
+  volatile-ttl    17.6 MB     47.51%    47.51%  -0.00
+  volatile-ttl    37.6 MB     60.23%    60.23%  -0.00
+  volatile-ttl    81.9 MB     75.52%    75.52%  +0.00
+
+server: redis 7.0.15, key sample 100%
+mean absolute error 0.01 points, worst 0.02 points

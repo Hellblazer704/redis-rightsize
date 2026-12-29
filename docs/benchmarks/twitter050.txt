@@ -1,19 +1,19 @@
         policy  maxmemory  predicted  measured  error  ignore TTLs  payload bytes only  textbook LRU
-   allkeys-lru     105 MB      1.23%     1.05%  +0.19        1.27%               1.32%         1.38%
-   allkeys-lru     391 MB      3.05%     2.90%  +0.15        2.88%               3.20%         3.09%
-   allkeys-lru     1.4 GB      7.19%     7.24%  -0.05        6.50%               7.67%         7.25%
-   allkeys-lru     5.3 GB     14.68%    14.61%  +0.07       15.06%              14.68%        14.68%
-   allkeys-lfu     105 MB      1.20%     1.05%  +0.14        0.98%               1.34%             -
-   allkeys-lfu     391 MB      3.32%     3.14%  +0.18        2.60%               3.50%             -
-   allkeys-lfu     1.4 GB      7.92%     7.84%  +0.08        6.95%               8.26%             -
-   allkeys-lfu     5.3 GB     14.68%    14.61%  +0.07       16.53%              14.68%             -
-  volatile-ttl     105 MB      0.61%     0.81%  -0.20        0.44%               0.68%             -
-  volatile-ttl     391 MB      2.12%     2.51%  -0.39        1.16%               2.23%             -
-  volatile-ttl     1.4 GB      6.75%     7.13%  -0.39        4.04%               7.16%             -
-  volatile-ttl     5.3 GB     14.68%    14.61%  +0.07       11.73%              14.68%             -
+   allkeys-lru     119 MB      1.98%     1.70%  +0.29        2.10%               2.05%         2.29%
+   allkeys-lru     442 MB      3.99%     3.81%  +0.18        5.01%               4.16%         4.02%
+   allkeys-lru     1.6 GB      8.60%     8.49%  +0.11       11.35%               9.15%         8.69%
+   allkeys-lru     6.0 GB     15.20%    15.01%  +0.19       25.54%              15.20%        15.20%
+   allkeys-lfu     119 MB      1.73%     1.49%  +0.24        1.60%               1.79%             -
+   allkeys-lfu     442 MB      4.12%     3.92%  +0.20        4.89%               4.32%             -
+   allkeys-lfu     1.6 GB      8.94%     8.94%  +0.00       13.04%               9.51%             -
+   allkeys-lfu     6.0 GB     15.20%    15.16%  +0.03       29.11%              15.20%             -
+  volatile-ttl     119 MB      0.74%     0.57%  +0.17        0.75%               0.79%             -
+  volatile-ttl     442 MB      2.35%     2.08%  +0.27        2.29%               2.51%             -
+  volatile-ttl     1.6 GB      6.87%     6.70%  +0.17        7.85%               7.41%             -
+  volatile-ttl     6.0 GB     15.20%    15.16%  +0.03       21.37%              15.20%             -
 
-redis-server 7.0.15, key sample 25%
-mean absolute error 0.16 points, worst 0.39 points
-  with ignore TTLs:         mean 1.04, worst 3.09
-  with payload bytes only:  mean 0.23, worst 0.42
-  with textbook LRU:        mean 0.15, worst 0.34
+server: redis 7.0.15, key sample 25%
+mean absolute error 0.16 points, worst 0.29 points
+  with ignore TTLs:         mean 3.49, worst 13.95
+  with payload bytes only:  mean 0.35, worst 0.71
+  with textbook LRU:        mean 0.30, worst 0.59

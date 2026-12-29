@@ -1,5 +1,5 @@
 {
-  "redis_version": "8.12.2",
+  "redis_version": "redis 8.12.2",
   "speed": 1,
   "sample_rate": 1,
   "memory_model": {
@@ -9,7 +9,7 @@
   },
   "analysis": {
     "tool": "redis-rightsize",
-    "events": 1132210,
+    "events": 1287737,
     "reads": 969660,
     "distinct_keys": 136280,
     "duration_seconds": 19.99998,
@@ -21,43 +21,55 @@
       "PerKey": -26,
       "Baseline": 947320
     },
-    "footprint_bytes": 37810170,
-    "footprint_ignoring_ttl_bytes": 42006014,
-    "best_hit_rate": 0.513880380978728,
-    "cold_read_fraction": 0.08742207028741367,
-    "target_hit_rate": 0.503880380978728,
+    "footprint_bytes": 45090340,
+    "footprint_ignoring_ttl_bytes": 59049538,
+    "best_hit_rate": 0.7242454800926693,
+    "best_hit_rate_high": 0.7242454800926693,
+    "cold_read_fraction": 0.08397303934903719,
+    "warm_read_fraction": 0,
+    "target_hit_rate": 0.7142454800926693,
     "curves": [
       {
         "policy": "allkeys-lru",
         "points": [
           {
-            "maxmemory_bytes": 1684577,
-            "hit_rate": 0.19201461274737436,
-            "evicted_keys": 539827,
+            "maxmemory_bytes": 1830180,
+            "hit_rate": 0.2058008166136724,
+            "hit_rate_low": 0.2058008166136724,
+            "hit_rate_high": 0.2058008166136724,
+            "evicted_keys": 783544,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 3707931,
-            "hit_rate": 0.27939222234297967,
-            "evicted_keys": 440953,
+            "maxmemory_bytes": 4253134,
+            "hit_rate": 0.34099883973545464,
+            "hit_rate_low": 0.34099883973545464,
+            "hit_rate_high": 0.34099883973545464,
+            "evicted_keys": 646719,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 11284254,
-            "hit_rate": 0.39532347623329017,
-            "evicted_keys": 283116,
+            "maxmemory_bytes": 13325731,
+            "hit_rate": 0.5462404012465568,
+            "hit_rate_low": 0.5462404012465568,
+            "hit_rate_high": 0.5462404012465568,
+            "evicted_keys": 409831,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 39653312,
-            "hit_rate": 0.513880380978728,
+            "maxmemory_bytes": 47297491,
+            "hit_rate": 0.7242454800926693,
+            "hit_rate_low": 0.7242454800926693,
+            "hit_rate_high": 0.7242454800926693,
             "evicted_keys": 0,
             "rejected_writes": 0
           }
         ],
         "recommended": {
-          "maxmemory_bytes": 39653312,
-          "hit_rate": 0.513880380978728,
+          "maxmemory_bytes": 47297491,
+          "hit_rate": 0.7242454800926693,
+          "hit_rate_low": 0.7242454800926693,
+          "hit_rate_high": 0.7242454800926693,
           "evicted_keys": 0,
           "rejected_writes": 0
         }
@@ -66,178 +78,188 @@
         "policy": "allkeys-lfu",
         "points": [
           {
-            "maxmemory_bytes": 1684577,
-            "hit_rate": 0.2679114837026864,
-            "evicted_keys": 462775,
+            "maxmemory_bytes": 1830180,
+            "hit_rate": 0.3015156825506082,
+            "hit_rate_low": 0.3015156825506082,
+            "hit_rate_high": 0.3015156825506082,
+            "evicted_keys": 687463,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 3707931,
-            "hit_rate": 0.33429129657257467,
-            "evicted_keys": 382149,
+            "maxmemory_bytes": 4253134,
+            "hit_rate": 0.40647091051032663,
+            "hit_rate_low": 0.40647091051032663,
+            "hit_rate_high": 0.40647091051032663,
+            "evicted_keys": 569014,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 11284254,
-            "hit_rate": 0.41453296513293747,
-            "evicted_keys": 257539,
+            "maxmemory_bytes": 13325731,
+            "hit_rate": 0.5525237968107276,
+            "hit_rate_low": 0.5525237968107276,
+            "hit_rate_high": 0.5525237968107276,
+            "evicted_keys": 376141,
             "rejected_writes": 0
           },
           {
-            "maxmemory_bytes": 39653312,
-            "hit_rate": 0.513880380978728,
+            "maxmemory_bytes": 47297491,
+            "hit_rate": 0.7242454800926693,
+            "hit_rate_low": 0.7242454800926693,
+            "hit_rate_high": 0.7242454800926693,
             "evicted_keys": 0,
             "rejected_writes": 0
           }
         ],
         "recommended": {
-          "maxmemory_bytes": 39653312,
-          "hit_rate": 0.513880380978728,
+          "maxmemory_bytes": 47297491,
+          "hit_rate": 0.7242454800926693,
+          "hit_rate_low": 0.7242454800926693,
+          "hit_rate_high": 0.7242454800926693,
           "evicted_keys": 0,
           "rejected_writes": 0
         }
       }
     ],
     "warnings": [
-      "9% of counted reads were the first sight of their key and count as misses. If those keys were already cached, the true hit rate is up to that much higher: capture for longer."
+      "8% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer."
     ]
   },
   "rows": [
     {
       "policy": "allkeys-lru",
-      "maxmemory_bytes": 1684577,
-      "predicted_hit_rate": 0.19201461274737436,
-      "measured_hit_rate": 0.18855285388240642,
-      "error": 0.00346175886496794,
-      "measured_evicted_keys": 417611,
-      "measured_expired_keys": 2,
+      "maxmemory_bytes": 1830180,
+      "predicted_hit_rate": 0.2058008166136724,
+      "measured_hit_rate": 0.2003676912506943,
+      "error": 0.005433125362978075,
+      "measured_evicted_keys": 644333,
+      "measured_expired_keys": 1,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 437,
+      "max_replay_lag_ms": 641,
       "ablations": {
-        "ignore TTLs": 0.19535410470986928,
-        "payload bytes only": 0.2600765217906791,
-        "textbook LRU": 0.21519715846778575
+        "ignore TTLs": 0.2114869985841483,
+        "payload bytes only": 0.2975313062655551,
+        "textbook LRU": 0.23182136227963515
       }
     },
     {
       "policy": "allkeys-lru",
-      "maxmemory_bytes": 3707931,
-      "predicted_hit_rate": 0.27939222234297967,
-      "measured_hit_rate": 0.2776236748243803,
-      "error": 0.0017685475185993949,
-      "measured_evicted_keys": 340934,
-      "measured_expired_keys": 225,
+      "maxmemory_bytes": 4253134,
+      "predicted_hit_rate": 0.34099883973545464,
+      "measured_hit_rate": 0.33659692004803016,
+      "error": 0.004401919687424483,
+      "measured_evicted_keys": 535606,
+      "measured_expired_keys": 564,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 244,
+      "max_replay_lag_ms": 347,
       "ablations": {
-        "ignore TTLs": 0.2839309179650835,
-        "payload bytes only": 0.32226961951527966,
-        "textbook LRU": 0.29840287314870617
+        "ignore TTLs": 0.3495799892957055,
+        "payload bytes only": 0.4077159490192159,
+        "textbook LRU": 0.36887302505133884
       }
     },
     {
       "policy": "allkeys-lru",
-      "maxmemory_bytes": 11284254,
-      "predicted_hit_rate": 0.39532347623329017,
-      "measured_hit_rate": 0.39382292788475787,
-      "error": 0.0015005483485323046,
-      "measured_evicted_keys": 228064,
-      "measured_expired_keys": 6271,
+      "maxmemory_bytes": 13325731,
+      "predicted_hit_rate": 0.5462404012465568,
+      "measured_hit_rate": 0.5420320698638682,
+      "error": 0.004208331382688613,
+      "measured_evicted_keys": 354715,
+      "measured_expired_keys": 17453,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 46,
+      "max_replay_lag_ms": 87,
       "ablations": {
-        "ignore TTLs": 0.4064509993775503,
-        "payload bytes only": 0.4261507909063065,
-        "textbook LRU": 0.39909028484483217
+        "ignore TTLs": 0.5806852013761218,
+        "payload bytes only": 0.5948905340380116,
+        "textbook LRU": 0.5574773799024972
       }
     },
     {
       "policy": "allkeys-lru",
-      "maxmemory_bytes": 39653312,
-      "predicted_hit_rate": 0.513880380978728,
-      "measured_hit_rate": 0.5140162330925869,
-      "error": -0.00013585211385891416,
+      "maxmemory_bytes": 47297491,
+      "predicted_hit_rate": 0.7242454800926693,
+      "measured_hit_rate": 0.7242669899043066,
+      "error": -0.000021509811637288045,
       "measured_evicted_keys": 0,
-      "measured_expired_keys": 130438,
+      "measured_expired_keys": 201418,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 47,
+      "max_replay_lag_ms": 89,
       "ablations": {
-        "ignore TTLs": 0.593593461314258,
-        "payload bytes only": 0.513880380978728,
-        "textbook LRU": 0.513880380978728
+        "ignore TTLs": 0.8909718259426043,
+        "payload bytes only": 0.7242454800926693,
+        "textbook LRU": 0.7242454800926693
       }
     },
     {
       "policy": "allkeys-lfu",
-      "maxmemory_bytes": 1684577,
-      "predicted_hit_rate": 0.2679114837026864,
-      "measured_hit_rate": 0.26459051702844494,
-      "error": 0.0033209666742414767,
-      "measured_evicted_keys": 354892,
-      "measured_expired_keys": 1404,
+      "maxmemory_bytes": 1830180,
+      "predicted_hit_rate": 0.3015156825506082,
+      "measured_hit_rate": 0.295339836044624,
+      "error": 0.006175846505984184,
+      "measured_evicted_keys": 565559,
+      "measured_expired_keys": 3573,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 340,
+      "max_replay_lag_ms": 470,
       "ablations": {
-        "ignore TTLs": 0.27511164573720764,
-        "payload bytes only": 0.31965384881388753
+        "ignore TTLs": 0.33418782114465095,
+        "payload bytes only": 0.3737430994626343
       }
     },
     {
       "policy": "allkeys-lfu",
-      "maxmemory_bytes": 3707931,
-      "predicted_hit_rate": 0.33429129657257467,
-      "measured_hit_rate": 0.332049736693903,
-      "error": 0.002241559878671695,
-      "measured_evicted_keys": 293893,
-      "measured_expired_keys": 4832,
+      "maxmemory_bytes": 4253134,
+      "predicted_hit_rate": 0.40647091051032663,
+      "measured_hit_rate": 0.4048488176562656,
+      "error": 0.001622092854061008,
+      "measured_evicted_keys": 468148,
+      "measured_expired_keys": 13596,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 181,
+      "max_replay_lag_ms": 262,
       "ablations": {
-        "ignore TTLs": 0.34058248446345823,
-        "payload bytes only": 0.36414418108345764
+        "ignore TTLs": 0.4580476429674936,
+        "payload bytes only": 0.4534976851646829
       }
     },
     {
       "policy": "allkeys-lfu",
-      "maxmemory_bytes": 11284254,
-      "predicted_hit_rate": 0.41453296513293747,
-      "measured_hit_rate": 0.4175698773872921,
-      "error": -0.003036912254354651,
-      "measured_evicted_keys": 195249,
-      "measured_expired_keys": 24732,
+      "maxmemory_bytes": 13325731,
+      "predicted_hit_rate": 0.5525237968107276,
+      "measured_hit_rate": 0.5609341331609174,
+      "error": -0.00841033635018984,
+      "measured_evicted_keys": 302746,
+      "measured_expired_keys": 53583,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 57,
+      "max_replay_lag_ms": 68,
       "ablations": {
-        "ignore TTLs": 0.43157005523005937,
-        "payload bytes only": 0.4387924476104848
+        "ignore TTLs": 0.6324036455334876,
+        "payload bytes only": 0.5922486230557344
       }
     },
     {
       "policy": "allkeys-lfu",
-      "maxmemory_bytes": 39653312,
-      "predicted_hit_rate": 0.513880380978728,
-      "measured_hit_rate": 0.514052048649877,
-      "error": -0.0001716676711489562,
+      "maxmemory_bytes": 47297491,
+      "predicted_hit_rate": 0.7242454800926693,
+      "measured_hit_rate": 0.7242631940551941,
+      "error": -0.000017713962524812388,
       "measured_evicted_keys": 0,
-      "measured_expired_keys": 130266,
+      "measured_expired_keys": 200502,
       "measured_rejected_writes": 0,
-      "max_replay_lag_ms": 58,
+      "max_replay_lag_ms": 73,
       "ablations": {
-        "ignore TTLs": 0.5937861243120943,
-        "payload bytes only": 0.513880380978728
+        "ignore TTLs": 0.8931708878617602,
+        "payload bytes only": 0.7242454800926693
       }
     }
   ],
-  "mean_absolute_error": 0.0019547266655469166,
-  "max_absolute_error": 0.00346175886496794,
+  "mean_absolute_error": 0.003786359489686038,
+  "max_absolute_error": 0.00841033635018984,
   "ablation_mean_absolute_error": {
-    "ignore TTLs": 0.02726274045824153,
-    "payload bytes only": 0.03214816772548981,
-    "textbook LRU": 0.013206677995909612
+    "ignore TTLs": 0.07023554509025898,
+    "payload bytes only": 0.04744336909444957,
+    "textbook LRU": 0.01979914897062896
   },
   "ablation_max_absolute_error": {
-    "ignore TTLs": 0.07973407566221735,
-    "payload bytes only": 0.07152366790827266,
-    "textbook LRU": 0.026644304585379336
+    "ignore TTLs": 0.16890769380656612,
+    "payload bytes only": 0.09716361501486076,
+    "textbook LRU": 0.032276105003308686
   }
 }

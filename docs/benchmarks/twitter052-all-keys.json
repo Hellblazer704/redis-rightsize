@@ -1,0 +1,168 @@
+{
+  "redis_version": "redis 7.0.15",
+  "speed": 3,
+  "sample_rate": 1,
+  "memory_model": {
+    "Quantum": 16,
+    "PerKey": 0,
+    "Baseline": 1013672
+  },
+  "analysis": {
+    "tool": "redis-rightsize",
+    "events": 1020177,
+    "reads": 921543,
+    "distinct_keys": 255333,
+    "duration_seconds": 19.666640666666666,
+    "sample_rate": 1,
+    "sampled_keys": 255333,
+    "warmup_fraction": 0.2,
+    "memory_model": {
+      "Quantum": 16,
+      "PerKey": 0,
+      "Baseline": 1013672
+    },
+    "footprint_bytes": 81923192,
+    "footprint_ignoring_ttl_bytes": 80129656,
+    "best_hit_rate": 0.7552401702266295,
+    "best_hit_rate_high": 0.7552401702266295,
+    "cold_read_fraction": 0.23904895712433738,
+    "warm_read_fraction": 0,
+    "target_hit_rate": 0.7452401702266295,
+    "curves": [
+      {
+        "policy": "volatile-ttl",
+        "points": [
+          {
+            "maxmemory_bytes": 2629092,
+            "hit_rate": 0.2564435666144041,
+            "hit_rate_low": 0.2564435666144041,
+            "hit_rate_high": 0.2564435666144041,
+            "evicted_keys": 572,
+            "rejected_writes": 678752
+          },
+          {
+            "maxmemory_bytes": 4580943,
+            "hit_rate": 0.3293966728431512,
+            "hit_rate_low": 0.3293966728431512,
+            "hit_rate_high": 0.3293966728431512,
+            "evicted_keys": 1314,
+            "rejected_writes": 602328
+          },
+          {
+            "maxmemory_bytes": 8890957,
+            "hit_rate": 0.39987647030875634,
+            "hit_rate_low": 0.39987647030875634,
+            "hit_rate_high": 0.39987647030875634,
+            "evicted_keys": 3081,
+            "rejected_writes": 517357
+          },
+          {
+            "maxmemory_bytes": 18408185,
+            "hit_rate": 0.47507211554777273,
+            "hit_rate_low": 0.47507211554777273,
+            "hit_rate_high": 0.47507211554777273,
+            "evicted_keys": 7597,
+            "rejected_writes": 402587
+          },
+          {
+            "maxmemory_bytes": 39423813,
+            "hit_rate": 0.6022954803065166,
+            "hit_rate_low": 0.6022954803065166,
+            "hit_rate_high": 0.6022954803065166,
+            "evicted_keys": 19796,
+            "rejected_writes": 227395
+          },
+          {
+            "maxmemory_bytes": 85829822,
+            "hit_rate": 0.7552401702266295,
+            "hit_rate_low": 0.7552401702266295,
+            "hit_rate_high": 0.7552401702266295,
+            "evicted_keys": 0,
+            "rejected_writes": 0
+          }
+        ],
+        "recommended": {
+          "maxmemory_bytes": 85829822,
+          "hit_rate": 0.7552401702266295,
+          "hit_rate_low": 0.7552401702266295,
+          "hit_rate_high": 0.7552401702266295,
+          "evicted_keys": 0,
+          "rejected_writes": 0
+        }
+      }
+    ],
+    "warnings": [
+      "24% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer."
+    ]
+  },
+  "rows": [
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 2629092,
+      "predicted_hit_rate": 0.2564435666144041,
+      "measured_hit_rate": 0.25666347661420047,
+      "error": -0.00021990999979637493,
+      "measured_evicted_keys": 3,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 549394,
+      "max_replay_lag_ms": 142
+    },
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 4580943,
+      "predicted_hit_rate": 0.3293966728431512,
+      "measured_hit_rate": 0.3295039129047803,
+      "error": -0.00010724006162909916,
+      "measured_evicted_keys": 14,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 495701,
+      "max_replay_lag_ms": 143
+    },
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 8890957,
+      "predicted_hit_rate": 0.39987647030875634,
+      "measured_hit_rate": 0.3999484161728873,
+      "error": -0.00007194586413095116,
+      "measured_evicted_keys": 10,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 443826,
+      "max_replay_lag_ms": 141
+    },
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 18408185,
+      "predicted_hit_rate": 0.47507211554777273,
+      "measured_hit_rate": 0.47511012468354,
+      "error": -0.00003800913576729181,
+      "measured_evicted_keys": 3,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 388486,
+      "max_replay_lag_ms": 139
+    },
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 39423813,
+      "predicted_hit_rate": 0.6022954803065166,
+      "measured_hit_rate": 0.6023362043805529,
+      "error": -0.00004072407403632461,
+      "measured_evicted_keys": 19757,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 227395,
+      "max_replay_lag_ms": 126
+    },
+    {
+      "policy": "volatile-ttl",
+      "maxmemory_bytes": 85829822,
+      "predicted_hit_rate": 0.7552401702266295,
+      "measured_hit_rate": 0.7552401702266295,
+      "error": 0,
+      "measured_evicted_keys": 0,
+      "measured_expired_keys": 0,
+      "measured_rejected_writes": 0,
+      "max_replay_lag_ms": 125
+    }
+  ],
+  "mean_absolute_error": 0.00007963818922667361,
+  "max_absolute_error": 0.00021990999979637493
+}

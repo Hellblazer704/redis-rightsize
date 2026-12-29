@@ -1,25 +1,25 @@
           policy  maxmemory  predicted  measured  error  ignore TTLs  payload bytes only  textbook LRU
-     allkeys-lru     1.8 MB     36.59%    36.30%  +0.29       36.59%              48.58%        40.22%
-     allkeys-lru     2.7 MB     45.40%    45.14%  +0.26       45.40%              54.51%        48.99%
-     allkeys-lru     4.9 MB     55.86%    55.92%  -0.06       55.86%              63.72%        58.80%
-     allkeys-lru     9.6 MB     69.19%    69.26%  -0.07       69.19%              75.95%        70.35%
-     allkeys-lru    20.0 MB     83.64%    83.61%  +0.03       83.64%              89.31%        83.88%
+     allkeys-lru     1.8 MB     36.59%    36.23%  +0.36       36.59%              48.58%        40.22%
+     allkeys-lru     2.7 MB     45.40%    45.21%  +0.19       45.40%              54.59%        48.99%
+     allkeys-lru     4.9 MB     55.86%    55.75%  +0.11       55.86%              63.74%        58.80%
+     allkeys-lru     9.6 MB     69.19%    69.24%  -0.05       69.19%              75.92%        70.35%
+     allkeys-lru    20.0 MB     83.64%    83.58%  +0.05       83.64%              89.34%        83.88%
      allkeys-lru    43.0 MB     94.49%    94.49%  +0.00       94.49%              94.49%        94.49%
-     allkeys-lfu     1.8 MB     49.54%    49.20%  +0.34       49.54%              59.30%             -
-     allkeys-lfu     2.7 MB     56.72%    56.32%  +0.40       56.72%              63.64%             -
-     allkeys-lfu     4.9 MB     64.63%    64.19%  +0.44       64.63%              70.12%             -
-     allkeys-lfu     9.6 MB     73.75%    73.57%  +0.18       73.75%              78.67%             -
-     allkeys-lfu    20.0 MB     84.86%    84.73%  +0.12       84.86%              89.78%             -
+     allkeys-lfu     1.8 MB     49.54%    49.18%  +0.36       49.54%              59.09%             -
+     allkeys-lfu     2.7 MB     56.72%    56.21%  +0.51       56.72%              63.64%             -
+     allkeys-lfu     4.9 MB     64.63%    64.19%  +0.45       64.63%              70.13%             -
+     allkeys-lfu     9.6 MB     73.75%    73.42%  +0.33       73.75%              78.65%             -
+     allkeys-lfu    20.0 MB     84.86%    84.68%  +0.17       84.86%              89.76%             -
      allkeys-lfu    43.0 MB     94.49%    94.49%  +0.00       94.49%              94.49%             -
-  allkeys-random     1.8 MB     36.43%    36.55%  -0.12       36.43%              47.86%             -
-  allkeys-random     2.7 MB     44.88%    44.81%  +0.08       44.88%              53.46%             -
-  allkeys-random     4.9 MB     54.59%    54.41%  +0.18       54.59%              61.58%             -
-  allkeys-random     9.6 MB     66.24%    66.07%  +0.18       66.24%              72.59%             -
-  allkeys-random    20.0 MB     80.71%    80.68%  +0.03       80.71%              87.43%             -
+  allkeys-random     1.8 MB     36.43%    36.49%  -0.06       36.43%              47.93%             -
+  allkeys-random     2.7 MB     44.88%    44.86%  +0.02       44.88%              53.46%             -
+  allkeys-random     4.9 MB     54.59%    54.44%  +0.15       54.59%              61.53%             -
+  allkeys-random     9.6 MB     66.24%    66.14%  +0.11       66.24%              72.56%             -
+  allkeys-random    20.0 MB     80.71%    80.56%  +0.15       80.71%              87.50%             -
   allkeys-random    43.0 MB     94.49%    94.49%  +0.00       94.49%              94.49%             -
 
-redis-server 7.0.15, key sample 100%
-mean absolute error 0.15 points, worst 0.44 points
-  with ignore TTLs:         mean 0.15, worst 0.44
-  with payload bytes only:  mean 6.43, worst 12.28
-  with textbook LRU:        mean 2.00, worst 3.92
+server: redis 7.0.15, key sample 100%
+mean absolute error 0.17 points, worst 0.51 points
+  with ignore TTLs:         mean 0.17, worst 0.51
+  with payload bytes only:  mean 6.46, worst 12.36
+  with textbook LRU:        mean 2.04, worst 3.99

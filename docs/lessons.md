@@ -11,10 +11,10 @@ The obvious model of a cache adds up key and value lengths. Redis enforces `maxm
 against `used_memory`, which is what the allocator handed out. On Ubuntu's build of Redis 7.0, a
 1-byte value under a 5-byte key takes 72 bytes there.
 
-Counting payload only, predictions were off by 3.8 points of hit rate on average and by 12.3
-at worst, over 124 comparisons with a real server. The full model averages 0.22. The gap
+Counting payload only, predictions were off by 4.5 points of hit rate on average and by 14.2
+at worst, over 124 comparisons with a real server. The full model averages 0.34. The gap
 closes when values are large: on a Twitter trace whose values average 68 KB, payload bytes
-are nearly as good as the full model (0.23 against 0.16).
+are nearly as good as the full model (0.35 against 0.16).
 
 So the simulator models jemalloc size classes, the dictEntry,
 the string headers, the second dictEntry that a TTL adds, and both hash tables, including
@@ -66,15 +66,14 @@ timestamps, and the simulation keeps their phase.
 ## TTLs matter when they are short next to the time keys stay cached
 
 Twitter's cluster 50 writes values with TTLs of 15 and 20 minutes. The sample has a million
-requests over almost six days. Ignoring expiry, its data would peak at 25.4 GB. With expiry,
-the simulation peaks at 5.1 GB, and a real server given 5.3 GB reached the same 14.6% hit rate
-as one given 22 GB.
+requests over almost six days. Ignoring expiry, its data would peak at 27.3 GB. With expiry,
+the simulation peaks at 5.8 GB. For `allkeys-lru` at 6.0 GB it predicts a 15.2% hit rate, and a real
+server measured 15.0%. Without expiry the prediction is 25.5%.
 
 On a synthetic workload with TTLs of 1 to 8 seconds, ignoring them put the prediction off by
-4.9 points on average and 16 at worst. On two other Twitter samples it made little
-difference, because those cover only a minute or two and few keys live long enough to expire.
+10.9 points on average and 30.9 at worst.
 
-Expiry was also where the worst bug hid. Redis finds expired keys by walking its hash table,
+Expiry also hid a bug. Redis finds expired keys by walking its hash table,
 20 keys at a time, and stops when fewer than 10% of them had expired. The first version of the
 simulator walked its own key list the same way. A hash table's order has nothing to do with
 age. The list was roughly in age order, so the walk kept meeting runs of fresh keys and
@@ -124,11 +123,13 @@ The predictions there were too low by up to 8.7 points, so the output gives a ra
 - `allkeys-lfu` starts with fresh access counts, as if every key were new. On a server that has
   been running for hours, the counts would differ.
 
-- `allkeys-lfu` predictions lean high, by up to a point. Redis's counters decay on
+- `allkeys-lfu` predictions lean high, by up to 1.9 points. Redis's counters decay on
   wall-clock minutes, and a replay cannot start on the trace's minute without waiting for it. That
   explains some of it, not necessarily all.
-- `allkeys-random` leans high too, by up to 0.8 points. Redis picks a random hash bucket and then a
+- `allkeys-random` leans high too, by up to 0.7 points. Redis picks a random hash bucket and then a
   key in it, so a key alone in its bucket is evicted more often than one that shares. The simulator
   picks keys evenly.
+- Simulating a sample of the keys is unreliable for `volatile-ttl`. On a Twitter trace, half the
+  keys gave errors of up to 2.7 points, and all of them 0.02.
 - Refills are inferred from timing. No benchmark here can vouch for that rule on your traffic, which
   is why `analyze` compares its prediction for today's setting with what the server counted.
