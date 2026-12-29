@@ -1,0 +1,5 @@
+/redis-rightsize
+/dist/
+*.csv.gz
+*.test
+*.out
