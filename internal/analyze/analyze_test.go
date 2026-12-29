@@ -65,6 +65,73 @@ func TestSampledPredictionIsCloseToFull(t *testing.T) {
 	}
 }
 
+// TestRecordingOfAWarmServer cuts the first half off a trace, as a recording of
+// a server already in use does. The rest must give the hit rates of the whole.
+func TestRecordingOfAWarmServer(t *testing.T) {
+	var all []trace.Event
+	if err := workload.Generate(spec, func(e *trace.Event) error { all = append(all, *e); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	save := func(ev []trace.Event) Source {
+		path := filepath.Join(t.TempDir(), "t.csv")
+		w, err := trace.Create(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range ev {
+			if err := w.Write(&ev[i]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Generated traces are those of a server that never evicts.
+		if err := w.Meta(trace.Meta{"live_evicted_keys": "0", "live_maxmemory": "0", "live_used_memory": "60000000"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return File(path)
+	}
+	const warmup = 0.3 // of the second half
+	half := len(all) / 2
+	from := half + int(warmup*float64(len(all)-half))
+	o := Options{Sizes: []int64{2 << 20, 6 << 20, 12 << 20, 80 << 20}, RefillWindow: 1_000_000, Seed: 1}
+	o.Warmup = float64(from) / float64(len(all))
+	whole, err := Run(save(all), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Warmup = warmup
+	cut, err := Run(save(all[half:]), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cut.WarmReads < 0.02 {
+		t.Fatalf("only %.4f of reads hit older keys; this tests nothing", cut.WarmReads)
+	}
+	for i, c := range whole.Curves {
+		for j, p := range c.Points {
+			q := cut.Curves[i].Points[j]
+			t.Logf("%s %d: whole %.4f, cut %.4f (%.4f to %.4f)", c.Policy, p.MaxMemory, p.HitRate, q.HitRate, q.Low, q.High)
+			tolerance := 0.015
+			if c.Policy == sim.AllKeysLFU {
+				tolerance = 0.03 // access counts from before the cut are lost
+			}
+			if math.Abs(p.HitRate-q.HitRate) > tolerance {
+				t.Errorf("%s at %d: %.4f from the whole trace, %.4f from its second half", c.Policy, p.MaxMemory, p.HitRate, q.HitRate)
+			}
+		}
+	}
+	o.ColdStart = true
+	cold, err := Run(save(all[half:]), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := len(o.Sizes) - 1; cold.Curves[0].Points[last].HitRate > cut.Curves[0].Points[last].HitRate-0.02 {
+		t.Error("starting from an empty cache should cost hits")
+	}
+}
+
 func TestCurveShapeAndRecommendation(t *testing.T) {
 	r := run(t, generate(t, spec), Options{Points: 12, Target: 0.4, Policies: []sim.Policy{sim.AllKeysLRU}})
 	c := r.Curves[0]

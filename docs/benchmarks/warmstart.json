@@ -1,0 +1,292 @@
+[
+  {
+    "scenario": "cache-aside",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.5012991147534249,
+    "predicted_low": 0.5012991147534249,
+    "predicted_high": 0.5012991147534249,
+    "measured_hit_rate": 0.504184786854509
+  },
+  {
+    "scenario": "cache-aside",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6074722205106086,
+    "predicted_low": 0.6074722205106086,
+    "predicted_high": 0.6074722205106086,
+    "measured_hit_rate": 0.6065831618968256
+  },
+  {
+    "scenario": "cache-aside",
+    "maxmemory_mb": 24,
+    "recorded": true,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6954936636063015,
+    "predicted_low": 0.6954936636063015,
+    "predicted_high": 0.6954936636063015,
+    "measured_hit_rate": 0.6969394527130267
+  },
+  {
+    "scenario": "cache-aside",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7209059913323885,
+    "predicted_low": 0.7209059913323885,
+    "predicted_high": 0.9417760387783186,
+    "measured_hit_rate": 0.7634788858565447
+  },
+  {
+    "scenario": "cache-aside",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7209059913323885,
+    "predicted_low": 0.7209059913323885,
+    "predicted_high": 0.9417760387783186,
+    "measured_hit_rate": 0.7634945105310306
+  },
+  {
+    "scenario": "with deletes and missing keys",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.4650451153067083,
+    "predicted_low": 0.4650451153067083,
+    "predicted_high": 0.4650451153067083,
+    "measured_hit_rate": 0.467473790411019
+  },
+  {
+    "scenario": "with deletes and missing keys",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.5643962781225966,
+    "predicted_low": 0.5643962781225966,
+    "predicted_high": 0.5643962781225966,
+    "measured_hit_rate": 0.5640137080191913
+  },
+  {
+    "scenario": "with deletes and missing keys",
+    "maxmemory_mb": 24,
+    "recorded": true,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6464595587040588,
+    "predicted_low": 0.6464595587040588,
+    "predicted_high": 0.6464595587040588,
+    "measured_hit_rate": 0.6501327748871953
+  },
+  {
+    "scenario": "with deletes and missing keys",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6634387287557274,
+    "predicted_low": 0.6634387287557274,
+    "predicted_high": 0.8781236798492185,
+    "measured_hit_rate": 0.7007610650524192
+  },
+  {
+    "scenario": "with deletes and missing keys",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6634387287557274,
+    "predicted_low": 0.6634387287557274,
+    "predicted_high": 0.8781236798492185,
+    "measured_hit_rate": 0.7006656504622268
+  },
+  {
+    "scenario": "with read-modify-write",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.5011191079990555,
+    "predicted_low": 0.5011191079990555,
+    "predicted_high": 0.5011191079990555,
+    "measured_hit_rate": 0.505070233277605
+  },
+  {
+    "scenario": "with read-modify-write",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6076037741660592,
+    "predicted_low": 0.6076037741660592,
+    "predicted_high": 0.6076037741660592,
+    "measured_hit_rate": 0.6112404493679786
+  },
+  {
+    "scenario": "with read-modify-write",
+    "maxmemory_mb": 24,
+    "recorded": true,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6955666895964024,
+    "predicted_low": 0.6955666895964024,
+    "predicted_high": 0.6955666895964024,
+    "measured_hit_rate": 0.7023803376878195
+  },
+  {
+    "scenario": "with read-modify-write",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7208595570796414,
+    "predicted_low": 0.7208595570796414,
+    "predicted_high": 0.9424532079384799,
+    "measured_hit_rate": 0.7703381179558759
+  },
+  {
+    "scenario": "with read-modify-write",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7208595570796414,
+    "predicted_low": 0.7208595570796414,
+    "predicted_high": 0.9424532079384799,
+    "measured_hit_rate": 0.7703473383228387
+  },
+  {
+    "scenario": "no TTLs",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.5065062544325786,
+    "predicted_low": 0.5065062544325786,
+    "predicted_high": 0.5065062544325786,
+    "measured_hit_rate": 0.509515327646011
+  },
+  {
+    "scenario": "no TTLs",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.6195896845545836,
+    "predicted_low": 0.6195896845545836,
+    "predicted_high": 0.6195896845545836,
+    "measured_hit_rate": 0.6197058394616779
+  },
+  {
+    "scenario": "no TTLs",
+    "maxmemory_mb": 24,
+    "recorded": true,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7343690577751282,
+    "predicted_low": 0.7343690577751282,
+    "predicted_high": 0.7343690577751282,
+    "measured_hit_rate": 0.7355465785036398
+  },
+  {
+    "scenario": "no TTLs",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7825595378812018,
+    "predicted_low": 0.7825595378812018,
+    "predicted_high": 0.9999794431139571,
+    "measured_hit_rate": 0.8544561571633924
+  },
+  {
+    "scenario": "no TTLs",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7825595378812018,
+    "predicted_low": 0.7825595378812018,
+    "predicted_high": 0.9999794431139571,
+    "measured_hit_rate": 0.8698204204079082
+  },
+  {
+    "scenario": "recorded without a memory limit",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": false,
+    "predicted_hit_rate": 0.5016663318550111,
+    "predicted_low": 0.5016663318550111,
+    "predicted_high": 0.5016663318550111,
+    "measured_hit_rate": 0.5031587061023182
+  },
+  {
+    "scenario": "recorded without a memory limit",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": false,
+    "predicted_hit_rate": 0.6073174375061168,
+    "predicted_low": 0.6073174375061168,
+    "predicted_high": 0.6073174375061168,
+    "measured_hit_rate": 0.6060842799331261
+  },
+  {
+    "scenario": "recorded without a memory limit",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": false,
+    "predicted_hit_rate": 0.7620673847088941,
+    "predicted_low": 0.7620673847088941,
+    "predicted_high": 0.7620673847088941,
+    "measured_hit_rate": 0.7634776539949897
+  },
+  {
+    "scenario": "recorded without a memory limit",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": false,
+    "predicted_hit_rate": 0.7620673847088941,
+    "predicted_low": 0.7620673847088941,
+    "predicted_high": 0.7620673847088941,
+    "measured_hit_rate": 0.7635153434303452
+  },
+  {
+    "scenario": "allkeys-lfu",
+    "maxmemory_mb": 6,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.5401700351584184,
+    "predicted_low": 0.5401700351584184,
+    "predicted_high": 0.5401700351584184,
+    "measured_hit_rate": 0.5464488273865016
+  },
+  {
+    "scenario": "allkeys-lfu",
+    "maxmemory_mb": 12,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.622118962929457,
+    "predicted_low": 0.622118962929457,
+    "predicted_high": 0.622118962929457,
+    "measured_hit_rate": 0.6232005583217016
+  },
+  {
+    "scenario": "allkeys-lfu",
+    "maxmemory_mb": 24,
+    "recorded": true,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7086991385159447,
+    "predicted_low": 0.7086991385159447,
+    "predicted_high": 0.7086991385159447,
+    "measured_hit_rate": 0.7084845677284043
+  },
+  {
+    "scenario": "allkeys-lfu",
+    "maxmemory_mb": 48,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7307245512675535,
+    "predicted_low": 0.7307245512675535,
+    "predicted_high": 0.9422507555975903,
+    "measured_hit_rate": 0.763473677631716
+  },
+  {
+    "scenario": "allkeys-lfu",
+    "maxmemory_mb": 96,
+    "recorded": false,
+    "recorded_server_evicted": true,
+    "predicted_hit_rate": 0.7307245512675535,
+    "predicted_low": 0.7307245512675535,
+    "predicted_high": 0.9422507555975903,
+    "measured_hit_rate": 0.7634880704988984
+  }
+]

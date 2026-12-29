@@ -62,6 +62,10 @@ type Config struct {
 	Samples int
 	// LFULogFactor and LFUDecayMinutes mirror the lfu-* settings.
 	LFULogFactor, LFUDecayMinutes int
+	// WarmSize is the memory of the traced server. A key it had cached before
+	// the trace began would also be in any cache at least as large. 0 means
+	// unlimited.
+	WarmSize int64
 	// IgnoreTTL drops all expiry, to show what a TTL-blind tool predicts.
 	IgnoreTTL bool
 	Seed      uint64
@@ -86,12 +90,16 @@ func (c Config) Defaults() Config {
 
 // Stats are the counters of one simulation.
 type Stats struct {
-	Hits, Misses     int64
-	Evicted, Expired int64
-	Rejected         int64 // writes refused with an OOM error
-	PeakMemory       int64 // scaled back to the full server
-	EndMemory        int64
-	EndKeys          int64
+	Hits, Misses int64
+	// MaybeHits are misses that might have been hits, and MaybeMisses hits that
+	// might have been misses, had the simulation known what was cached before
+	// the trace began.
+	MaybeHits, MaybeMisses int64
+	Evicted, Expired       int64
+	Rejected               int64 // writes refused with an OOM error
+	PeakMemory             int64 // scaled back to the full server
+	EndMemory              int64
+	EndKeys                int64
 }
 
 // HitRate is hits over reads.
@@ -238,6 +246,15 @@ func (s *Sim) Apply(e *stream.Event) {
 			s.remove(id)
 			live = false
 		}
+		if !live && e.Warm && s.heldBefore() {
+			if fits = s.evict(); fits {
+				s.store(id, e.Bytes, e.WarmTTL, true)
+				live = true
+				if s.counting && !s.outgrows() {
+					s.Stats.MaybeMisses++
+				}
+			}
+		}
 		if live {
 			s.missed[word] &^= bit
 			s.touch(id)
@@ -249,6 +266,9 @@ func (s *Sim) Apply(e *stream.Event) {
 		s.missed[word] |= bit
 		if s.counting {
 			s.Stats.Misses++
+			if e.Doubt && (s.cfg.WarmSize == 0 || s.cfg.MaxMemory == 0 || s.cfg.MaxMemory > s.cfg.WarmSize) && !s.full() {
+				s.Stats.MaybeHits++
+			}
 		}
 		if e.Refill {
 			s.store(id, e.Bytes, e.TTL, s.evict())
@@ -291,6 +311,23 @@ func (s *Sim) Apply(e *stream.Event) {
 		}
 	}
 }
+
+// heldBefore reports whether this cache would have held a key that the traced
+// server had cached before the trace began. That server's own size settles it
+// for larger caches. A smaller cache is full of keys used since the trace
+// began once it has evicted one, so any other key would have gone before them.
+// Until then there is no telling, and the key gets the benefit of the doubt.
+func (s *Sim) heldBefore() bool {
+	return s.outgrows() || !s.full()
+}
+
+// outgrows reports whether this cache is at least as large as the traced one.
+func (s *Sim) outgrows() bool {
+	return s.cfg.MaxMemory == 0 || s.cfg.WarmSize > 0 && s.cfg.MaxMemory >= s.cfg.WarmSize
+}
+
+// full reports whether the cache has ever run out of room.
+func (s *Sim) full() bool { return s.Stats.Evicted > 0 || s.Stats.Rejected > 0 }
 
 // lookup applies lazy expiry and reports whether the key is live.
 func (s *Sim) lookup(id int32) bool {

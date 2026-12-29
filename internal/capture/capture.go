@@ -23,6 +23,9 @@ import (
 	"github.com/Hellblazer704/redis-rightsize/internal/trace"
 )
 
+// DefaultProbeRate is enough probes for most servers at a small cost.
+const DefaultProbeRate = 500
+
 // Options control a capture.
 type Options struct {
 	Server     resp.Options
@@ -59,7 +62,12 @@ type probe struct {
 type probed struct {
 	probe
 	usage int64
+	ttl   int64 // as PTTL gives it: milliseconds left, or -1 for none
 }
+
+// settle is how long a read key is left alone before it is probed. A miss is
+// refilled in that time, and the refill tells the trace all there is to know.
+const settle = 250_000 // microseconds
 
 // Run captures to w until the duration passes or ctx is cancelled.
 func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
@@ -103,13 +111,14 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	// Client buffers count towards maxmemory. The least seen while traffic
 	// flows is the working level; more is backlog that this capture causes.
 	var clients int64
+	var own lookups
 	var samples []string
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
 		defer close(results)
-		if why := control(runCtx, ctl, opt, monID, probes, results, &clients, &samples); why != "" {
+		if why := control(runCtx, ctl, opt, monID, probes, results, &clients, &own, &samples); why != "" {
 			stopped = why
 			cancel()
 		}
@@ -117,7 +126,7 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 
 	start := time.Now()
 	sum := &Summary{Unmodelled: map[string]int64{}}
-	rec := &recorder{w: w, opt: opt, sum: sum, seen: map[uint64]bool{}, probes: probes, firstDB: -1}
+	rec := &recorder{w: w, opt: opt, sum: sum, seen: map[uint64]state{}, probes: probes, firstDB: -1}
 	err = rec.loop(mon, results)
 	sum.Elapsed = time.Since(start)
 	cancel()
@@ -136,13 +145,13 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 		return sum, fmt.Errorf("INFO after the capture: %w", err)
 	}
 	delta := func(k string) int64 { return num(after, k) - num(before, k) }
-	sum.LiveHits, sum.LiveMis = delta("keyspace_hits"), delta("keyspace_misses")
+	sum.LiveHits, sum.LiveMis = delta("keyspace_hits")-own.hits, delta("keyspace_misses")-own.misses
 	if sum.LiveHits >= 0 && sum.LiveMis >= 0 { // negative after CONFIG RESETSTAT
 		meta["live_hits"] = strconv.FormatInt(sum.LiveHits, 10)
 		meta["live_misses"] = strconv.FormatInt(sum.LiveMis, 10)
 		// Running totals let the analysis compare the same stretch of time that it
 		// counts, leaving out its warm-up.
-		samples = append(samples, after["server_time_usec"]+":"+after["keyspace_hits"]+":"+after["keyspace_misses"])
+		samples = append(samples, own.sample(after))
 		meta["live_samples"] = strings.Join(samples, " ")
 		meta["live_evicted_keys"] = strconv.FormatInt(delta("evicted_keys"), 10)
 	}
@@ -167,6 +176,14 @@ func Run(ctx context.Context, opt Options, w *trace.Writer) (*Summary, error) {
 	meta["unmodelled_names"] = strings.Join(names[:min(len(names), 5)], " ")
 	meta["other_db_commands"] = strconv.FormatInt(rec.otherDB, 10)
 	return sum, w.Meta(meta)
+}
+
+// lookups counts our own PTTL calls, which Redis includes in keyspace_hits and
+// keyspace_misses.
+type lookups struct{ hits, misses int64 }
+
+func (l lookups) sample(info map[string]string) string {
+	return fmt.Sprintf("%s:%d:%d", info["server_time_usec"], num(info, "keyspace_hits")-l.hits, num(info, "keyspace_misses")-l.misses)
 }
 
 func num(m map[string]string, k string) int64 {
@@ -213,7 +230,7 @@ func overhead(c *resp.Conn) (total int64) {
 
 // control owns the second connection: it probes key sizes and watches how far
 // behind the MONITOR reader is.
-func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed, clients *int64, samples *[]string) string {
+func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <-chan probe, results chan<- probed, clients *int64, own *lookups, samples *[]string) string {
 	id, _ := monID.(int64)
 	every, next := max(opt.Duration/50, time.Second), time.Now()
 	watch := time.NewTicker(250 * time.Millisecond)
@@ -233,7 +250,7 @@ func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <
 			if now := time.Now(); now.After(next) {
 				next = now.Add(every)
 				if info, err := c.Info("server", "stats"); err == nil && info["server_time_usec"] != "" {
-					*samples = append(*samples, info["server_time_usec"]+":"+info["keyspace_hits"]+":"+info["keyspace_misses"])
+					*samples = append(*samples, own.sample(info))
 				}
 			}
 			if n := overhead(c); n > 0 && (*clients == 0 || n < *clients) {
@@ -272,10 +289,21 @@ func control(ctx context.Context, c *resp.Conn, opt Options, monID any, probes <
 				db = p.db
 			}
 			v, err := c.Do("MEMORY", "USAGE", string(p.key))
-			// A nil reply leaves n at 0: the key does not exist yet.
+			// A nil reply leaves n at 0: there is no such key.
 			if n, ok := v.(int64); err == nil && (ok || v == nil) {
+				var ttl int64
+				if ok && p.obs == nil {
+					if v, err := c.Do("PTTL", string(p.key)); err == nil {
+						if ttl, _ = v.(int64); ttl == -2 { // gone in the meantime
+							own.misses++
+							n, ttl = 0, 0
+						} else {
+							own.hits++
+						}
+					}
+				}
 				select {
-				case results <- probed{p, n}:
+				case results <- probed{p, n, ttl}:
 				case <-ctx.Done():
 					return ""
 				}
@@ -288,7 +316,8 @@ type recorder struct {
 	w       *trace.Writer
 	opt     Options
 	sum     *Summary
-	seen    map[uint64]bool // sampled keys; true once a size is known or requested
+	seen    map[uint64]state // sampled keys
+	waiting []waiting        // reads, oldest first, whose key may be about to be written
 	probes  chan<- probe
 	obs     []model.Observation
 	asked   int
@@ -298,6 +327,24 @@ type recorder struct {
 }
 
 const calibrationKeys = 200
+
+// state is what is known about a key's size.
+type state uint8
+
+const (
+	unseen  state = iota
+	delayed       // read; a probe follows unless a write comes first
+	settled       // the size is known or has been asked for
+	missing       // a probe found no such key
+)
+
+type waiting struct {
+	probe
+	since int64
+}
+
+// maxWaiting bounds the memory for delayed probes.
+const maxWaiting = 1 << 18
 
 func (r *recorder) loop(mon *resp.Conn, results <-chan probed) error {
 	var parser command.Parser
@@ -335,6 +382,7 @@ func (r *recorder) loop(mon *resp.Conn, results <-chan probed) error {
 				r.otherDB++
 			}
 		}
+		r.release()
 		for i := range ops {
 			if err := r.record(&ops[i], &line); err != nil {
 				return err
@@ -378,45 +426,69 @@ func (r *recorder) record(op *command.KeyOp, l *command.Line) error {
 // request asks for a key's size when the traffic does not reveal it, and for a
 // few keys where it does, to calibrate the memory model.
 func (r *recorder) request(op *command.KeyOp, l *command.Line, hash uint64) {
-	done := r.seen[hash]
-	if done || r.opt.ProbeRate <= 0 {
+	st := r.seen[hash]
+	if st == settled || r.opt.ProbeRate <= 0 {
 		return
 	}
 	p := probe{hash: hash, db: l.DB}
 	switch op.Op {
 	case trace.OpWrite:
-		r.seen[hash] = true
+		r.seen[hash] = settled
 		if r.asked >= calibrationKeys {
 			return
 		}
 		p.obs = &model.Observation{KeyLen: len(op.Key), ValueLen: op.ValueLen, Int: op.Flags&trace.FlagInt != 0}
-	case trace.OpRead, trace.OpUpdate:
+	case trace.OpRead:
+		if st == unseen && len(r.waiting) < maxWaiting {
+			r.seen[hash] = delayed
+			p.key = append([]byte(nil), op.Key...)
+			r.waiting = append(r.waiting, waiting{p, l.Time})
+		}
+		return
+	case trace.OpUpdate:
 	default:
 		return
 	}
 	p.key = append([]byte(nil), op.Key...)
+	r.ask(p)
+}
+
+// ask queues a probe, unless the prober is behind.
+func (r *recorder) ask(p probe) bool {
 	select {
 	case r.probes <- p:
-		r.seen[hash] = true
+		r.seen[p.hash] = settled
 		if p.obs != nil {
 			r.asked++
 		}
-	default: // the prober is behind; a later access will ask again
+		return true
+	default:
+		return false
+	}
+}
+
+// release sends the probes whose keys have not been written since their read.
+func (r *recorder) release() {
+	for len(r.waiting) > 0 && r.last-r.waiting[0].since > settle {
+		if p := r.waiting[0].probe; r.seen[p.hash] == delayed && !r.ask(p) {
+			return
+		}
+		r.waiting[0] = waiting{}
+		r.waiting = r.waiting[1:]
 	}
 }
 
 func (r *recorder) sized(p probed) error {
 	r.sum.Probed++
 	if p.usage == 0 {
-		if p.obs == nil {
-			r.seen[p.hash] = false // ask again once something creates it
+		if p.obs != nil {
+			return nil
 		}
-		return nil
-	}
-	if p.obs != nil {
+		r.seen[p.hash] = missing // an update that creates it will ask again
+	} else if p.obs != nil {
 		p.obs.Usage = int(p.usage)
 		r.obs = append(r.obs, *p.obs)
 		return nil
 	}
-	return r.w.Write(&trace.Event{Time: r.last, Key: p.hash, KeyLen: uint32(len(p.key)), ValueLen: uint32(p.usage), Op: trace.OpSize})
+	return r.w.Write(&trace.Event{Time: r.last, Key: p.hash, KeyLen: uint32(len(p.key)), ValueLen: uint32(p.usage), TTL: p.ttl, Op: trace.OpSize})
 }

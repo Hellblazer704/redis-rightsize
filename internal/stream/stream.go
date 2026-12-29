@@ -26,7 +26,14 @@ type Event struct {
 	Refill   bool // read: a miss is followed by a write of a known value
 	IsRefill bool // write: sent only because the preceding read missed
 	Cold     bool // read: first time this key appears in the trace
-	Absent   bool // read: the origin has no such key, so every cache misses
+	// Warm marks a first read that hit a key cached before the trace began.
+	// WarmTTL is what was left of its time to live.
+	Warm    bool
+	WarmTTL int64
+	// Doubt marks a first read that missed on the traced server, which may have
+	// evicted the key before the trace began. A larger cache might hold it.
+	Doubt  bool
+	Absent bool // read: the origin has no such key, so every cache misses
 }
 
 // Options control the interpretation of a trace.
@@ -41,6 +48,12 @@ type Options struct {
 	// NoLiveEvictions states that the traced server evicted nothing. A read of
 	// an unexpired key must then have hit, so a write after it is not a refill.
 	NoLiveEvictions bool
+	// Survey is what a first pass over the trace learned about keys that were
+	// cached before it began. Without one the first read of a key is a miss.
+	Survey *Survey
+	// ColdStart plays the trace as if the cache had started empty, whatever the
+	// traced server held.
+	ColdStart bool
 	// Speed divides all times and TTLs, to compress a trace.
 	Speed float64
 }
@@ -58,6 +71,7 @@ type keyState struct {
 	readHit  bool // the last read found it there
 	pending  bool // a read is waiting to see if a write follows
 	known    bool // the size is known
+	settled  bool // whether the key exists is known, not assumed
 }
 
 // Annotator converts trace events. It is not safe for concurrent use.
@@ -66,6 +80,7 @@ type Annotator struct {
 	keys map[uint64]*keyState
 	base int64
 	any  bool
+	mean uint32 // of the survey
 
 	Reads      int64 // all reads, sampled or not
 	SumBytes   int64 // for the mean size, used when a size is never observed
@@ -81,13 +96,20 @@ func NewAnnotator(opt Options) *Annotator {
 	if opt.Speed <= 0 {
 		opt.Speed = 1
 	}
-	return &Annotator{opt: opt, keys: map[uint64]*keyState{}}
+	a := &Annotator{opt: opt, keys: map[uint64]*keyState{}}
+	if opt.Survey != nil {
+		a.mean = opt.Survey.meanBytes(opt.Memory)
+	}
+	return a
 }
 
 // Keys is the number of distinct keys kept so far.
 func (a *Annotator) Keys() int { return len(a.keys) }
 
 func (a *Annotator) meanBytes() uint32 {
+	if a.mean > 0 {
+		return a.mean
+	}
 	if a.SizedKeys == 0 {
 		return uint32(a.opt.Memory.StringKey(16, 64, false))
 	}
@@ -135,7 +157,7 @@ func (a *Annotator) Annotate(in *trace.Event, out *Event) bool {
 	*out = Event{Time: now, Op: in.Op, Flags: in.Flags}
 	if in.Op == trace.OpFlush {
 		for _, k := range a.keys {
-			k.exists, k.pending = false, false
+			k.exists, k.pending, k.settled = false, false, true
 		}
 		return true
 	}
@@ -152,14 +174,28 @@ func (a *Annotator) Annotate(in *trace.Event, out *Event) bool {
 	ttl := a.scaleTTL(in.TTL)
 	window := int64(float64(a.opt.RefillWindow) / a.opt.Speed)
 
+	settled := k.settled
+	switch in.Op {
+	case trace.OpRead, trace.OpWrite, trace.OpUpdate, trace.OpDelete:
+		k.settled = true
+	}
+
 	switch in.Op {
 	case trace.OpSize:
+		if in.ValueLen == 0 {
+			return false // no such key at that moment; the survey has used it
+		}
 		bytes := a.opt.Memory.FromReported(int(in.ValueLen))
 		a.setSize(k, uint32(bytes), uint32(a.opt.Memory.ValueLenFor(int(k.keyLen), bytes)), 0)
 		return false
 	case trace.OpRead:
 		out.Cold = fresh
-		if k.pending && !k.readHit {
+		if !settled && a.firstRead(in, k, out) {
+			return true
+		}
+		if in.ValueLen > 0 { // the trace logged a reply, so the key was there
+			k.exists = k.exists || k.known
+		} else if k.pending && !k.readHit {
 			// The previous read missed everywhere and nothing refilled it: the
 			// application is probing for a key that does not exist.
 			k.exists = false
@@ -240,6 +276,49 @@ func (a *Annotator) Annotate(in *trace.Event, out *Event) bool {
 		out.ValueLen = in.ValueLen
 	}
 	return true
+}
+
+// firstRead applies the survey to the first read of a key. It reports whether
+// the event is complete.
+func (a *Annotator) firstRead(in *trace.Event, k *keyState, out *Event) bool {
+	f, ok := a.opt.Survey.lookup(in.Key)
+	if !ok {
+		return false
+	}
+	switch f.status {
+	case nowhere:
+		out.Absent = true
+		k.exists, k.readHit, k.pending, k.lastRead = false, false, true, out.Time
+		return true
+	case cached:
+	default:
+		out.Doubt = !a.opt.NoLiveEvictions && !a.opt.ColdStart
+		return false
+	}
+	bytes, valueLen, sized := f.size(a.opt.Memory)
+	if !sized {
+		bytes = a.meanBytes()
+		valueLen = uint32(a.opt.Memory.ValueLenFor(int(k.keyLen), int(bytes)))
+	}
+	if !k.known {
+		a.setSize(k, bytes, valueLen, f.flags)
+	}
+	if k.expireAt == 0 { // otherwise an EXPIRE in the trace has set it
+		k.ttl = a.scaleTTL(f.ttl)
+		if at := f.expiry(in.Key, !a.opt.NoLiveEvictions); at != 0 {
+			k.expireAt = max(int64(float64(at-a.base)/a.opt.Speed), out.Time+1)
+		}
+	}
+	if a.opt.ColdStart {
+		k.expireAt = expiry(out.Time, k.ttl)
+	} else {
+		out.Warm = true
+		if k.expireAt != 0 {
+			out.WarmTTL = max((k.expireAt-out.Time)/1000, 1)
+		}
+	}
+	k.exists = true
+	return false
 }
 
 func expiry(now, ttl int64) int64 {

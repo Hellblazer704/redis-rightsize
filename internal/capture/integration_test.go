@@ -119,6 +119,54 @@ func TestCaptureThenAnalyze(t *testing.T) {
 	t.Logf("%d commands; predicted %.4f, live %.4f; evicted %d; memory model %+v", sum.Commands, res.Live.Predicted, res.Live.HitRate, res.Live.Evicted, res.Memory)
 }
 
+// TestCaptureOfAWarmServer starts recording a server that has been in use for a
+// while, which is how the tool is normally run. Reads of keys that were cached
+// earlier hit, and no write in the trace explains why.
+func TestCaptureOfAWarmServer(t *testing.T) {
+	for name, limit := range map[string]string{"evicting": "4000000", "without a limit": "0"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := redistest.Start(t, "--maxmemory", limit, "--maxmemory-policy", "allkeys-lru")
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			appErr := make(chan error, 1)
+			conn, missing := redistest.Dial(t, s), redistest.Dial(t, s)
+			go func() { appErr <- app(ctx, conn) }()
+			go func() { // looks for keys that nobody ever creates
+				for i := 0; ctx.Err() == nil; i++ {
+					missing.Do("GET", fmt.Sprintf("%s:missing:%d", secret, i%50))
+					time.Sleep(time.Millisecond)
+				}
+			}()
+			time.Sleep(3 * time.Second)
+			path := filepath.Join(t.TempDir(), "t.csv.gz")
+			w, err := trace.Create(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			sum, err := Run(context.Background(), Options{Server: s.Options, Duration: 4 * time.Second, SampleRate: 1, ProbeRate: 5000, MaxBacklog: 64 << 20}, w)
+			cancel()
+			if err := errors.Join(err, <-appErr, w.Close()); err != nil {
+				t.Fatal(err)
+			}
+			if sum.Probed == 0 {
+				t.Error("nothing was probed")
+			}
+			res, err := analyze.Run(analyze.File(path), analyze.Options{RefillWindow: 1_000_000, Warmup: 0.1, Policies: []sim.Policy{sim.AllKeysLRU}, Points: 2})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.WarmReads == 0 {
+				t.Error("no read was recognised as a hit on an older key")
+			}
+			t.Logf("predicted %.4f, live %.4f; first reads: %.3f hit, %.3f missed; evicted %d", res.Live.Predicted, res.Live.HitRate, res.WarmReads, res.ColdReads, res.Live.Evicted)
+			if d := math.Abs(res.Live.Predicted - res.Live.HitRate); d > 0.03 {
+				t.Errorf("predicted %.4f at the live setting, server reported %.4f", res.Live.Predicted, res.Live.HitRate)
+			}
+		})
+	}
+}
+
 func TestCaptureStopsBeforeFloodingTheServer(t *testing.T) {
 	s := redistest.Start(t)
 	ctl, mon, load := redistest.Dial(t, s), redistest.Dial(t, s), redistest.Dial(t, s)
@@ -139,7 +187,7 @@ func TestCaptureStopsBeforeFloodingTheServer(t *testing.T) {
 			}
 		}
 	}()
-	why := control(ctx, ctl, Options{MaxBacklog: 4 << 20}, id, nil, nil, new(int64), new([]string))
+	why := control(ctx, ctl, Options{MaxBacklog: 4 << 20}, id, nil, nil, new(int64), new(lookups), new([]string))
 	if !strings.Contains(why, "buffering") {
 		t.Errorf("control returned %q", why)
 	}

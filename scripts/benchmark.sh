@@ -54,6 +54,12 @@ check twitter052 allkeys-lru,allkeys-lfu,volatile-ttl -speed 3
 check twitter006 allkeys-lru,allkeys-lfu,volatile-ttl -speed 5
 check twitter050 allkeys-lru,allkeys-lfu,volatile-ttl -speed 5000 -points 4
 
+# Recordings that start on servers already in use, driven by a live application.
+if [ -z "$only" ] || [[ " $only " == *" warmstart "* ]]; then
+  echo "== warmstart"
+  go run ./scripts/warmstart -json "$out/warmstart.json" | tee "$out/warmstart.txt"
+fi
+
 # Other servers: OTHER_SERVERS="redis8=/path/redis-server valkey9=/path/valkey-server"
 for s in ${OTHER_SERVERS:-}; do
   trace=ttl check "ttl-${s%%=*}" allkeys-lru,allkeys-lfu -points 4 -redis-server "${s#*=}"

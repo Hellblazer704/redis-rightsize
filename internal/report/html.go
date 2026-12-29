@@ -67,7 +67,11 @@ func HTML(w io.Writer, r *analyze.Result) error {
 		pt := jsPoint{X: p.px(size), Size: row.Size}
 		for j, c := range r.Curves {
 			q := c.Points[i]
-			row.Rates = append(row.Rates, pct(q.HitRate))
+			rate := pct(q.HitRate)
+			if d := doubt(&q); d != "" {
+				rate += " (" + d + ")"
+			}
+			row.Rates = append(row.Rates, rate)
 			row.Rec = append(row.Rec, c.Recommended != nil && c.Recommended.MaxMemory == q.MaxMemory)
 			if j < maxLines {
 				pt.Y = append(pt.Y, p.py(q.HitRate))
@@ -78,7 +82,8 @@ func HTML(w io.Writer, r *analyze.Result) error {
 		pts = append(pts, pt)
 	}
 	return page.Execute(w, map[string]any{
-		"R": r, "Curves": curves, "Rows": rows, "Points": pts, "Extra": len(r.Curves) > maxLines,
+		"HighShown": r.BestHigh-r.BestHitRate >= 0.005,
+		"R":         r, "Curves": curves, "Rows": rows, "Points": pts, "Extra": len(r.Curves) > maxLines,
 		"Chart": template.HTML(b.String()), // built above from numbers only
 		"W":     chartW, "H": chartH, "Top": chartT, "Bottom": chartT + chartPH,
 	})
@@ -112,7 +117,7 @@ ul{padding-left:20px}code{font-size:13px}
 <p class="sub">{{.R.Reads}} reads of {{.R.Keys}} keys over {{printf "%.0f" .R.DurationSec}} seconds{{if ne .R.SampleRate 1.0}}, simulated from {{.R.SampledKeys}} of the keys{{end}}.</p>
 <div class="tiles">
 {{range .Curves}}<div class="tile"><b>{{with .Rec}}{{bytes .MaxMemory}}{{else}}none{{end}}</b><span>smallest maxmemory for {{pct $.R.Target}}<br>with {{.Name}}</span></div>{{end}}
-<div class="tile"><b>{{pct .R.BestHitRate}}</b><span>hit rate with<br>unlimited memory</span></div>
+<div class="tile"><b>{{pct .R.BestHitRate}}</b><span>hit rate with<br>unlimited memory{{if .HighShown}} (at most {{pct .R.BestHigh}}){{end}}</span></div>
 <div class="tile"><b>{{bytes .R.Footprint}}</b><span>peak memory if<br>nothing were evicted</span></div>
 </div>
 <h2>Hit rate against maxmemory</h2>
@@ -120,7 +125,7 @@ ul{padding-left:20px}code{font-size:13px}
 <div class="chart" id="chart" tabindex="0" aria-label="Hit rate against maxmemory. Use the arrow keys to read each size; the table below has the same figures.">
 <svg viewBox="0 0 {{.W}} {{.H}}" aria-hidden="true">{{.Chart}}<line id="hair" y1="{{.Top}}" y2="{{.Bottom}}"/></svg><div class="tip" id="tip"></div></div>
 {{if .Extra}}<p class="sub">The chart shows the first three policies. The table has all of them.</p>{{end}}
-{{with .R.Live}}<h2>Check against the live server</h2><p>At its current setting ({{if .MaxMemory}}{{bytes .MaxMemory}}{{else}}no limit{{end}}, {{.Policy}}) this model predicts {{pct .Predicted}}. The server itself reported {{pct .HitRate}} during the recording. A wide gap means the recording was too short to fill the simulated cache.</p>{{end}}
+{{with .R.Live}}<h2>Check against the live server</h2><p>At its current setting ({{if .MaxMemory}}{{bytes .MaxMemory}}{{else}}no limit{{end}}, {{.Policy}}) this model predicts {{pct .Predicted}}. The server itself reported {{pct .HitRate}} during the recording. If the two are more than a few points apart, do not rely on the rest of this page: the recording was too short, or the application does not reload keys the way this tool assumes.</p>{{end}}
 {{if .R.Warnings}}<h2>Read this first</h2><ul>{{range .R.Warnings}}<li>{{.}}</li>{{end}}</ul>{{end}}
 <h2>All sizes</h2>
 <div class="scroll"><table><thead><tr><th>maxmemory</th>{{range .Curves}}<th>{{.Name}}</th>{{end}}</tr></thead><tbody>

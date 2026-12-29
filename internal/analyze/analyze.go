@@ -34,11 +34,14 @@ type Options struct {
 	SampleRate   float64
 	Warmup       float64 // fraction of the trace excluded from the hit rate
 	RefillWindow int64   // microseconds
-	Memory       *model.Memory
-	Speed        float64
-	IgnoreTTL    bool
-	Seed         uint64
-	Parallel     int
+	// ColdStart predicts for caches that start empty with the trace, instead of
+	// carrying on from what the traced server held.
+	ColdStart bool
+	Memory    *model.Memory
+	Speed     float64
+	IgnoreTTL bool
+	Seed      uint64
+	Parallel  int
 	// Server settings, normally taken from the trace metadata.
 	Samples, LFULogFactor, LFUDecayMinutes int
 }
@@ -55,10 +58,14 @@ func File(path string) Source {
 type Point struct {
 	MaxMemory int64   `json:"maxmemory_bytes"`
 	HitRate   float64 `json:"hit_rate"`
-	Evicted   int64   `json:"evicted_keys"`
-	Rejected  int64   `json:"rejected_writes"`
-	RawHits   int64   `json:"-"`
-	RawReads  int64   `json:"-"`
+	// Low and High bound the hit rate, given what the recording cannot show
+	// about keys cached before it began.
+	Low      float64 `json:"hit_rate_low"`
+	High     float64 `json:"hit_rate_high"`
+	Evicted  int64   `json:"evicted_keys"`
+	Rejected int64   `json:"rejected_writes"`
+	RawHits  int64   `json:"-"`
+	RawReads int64   `json:"-"`
 }
 
 // Curve is the hit rate against memory for one policy.
@@ -91,13 +98,17 @@ type Result struct {
 	Memory      model.Memory `json:"memory_model"`
 	Footprint   int64        `json:"footprint_bytes"`
 	// NoTTLFootprint is what the same trace would occupy if nothing expired.
-	NoTTLFootprint int64    `json:"footprint_ignoring_ttl_bytes"`
-	BestHitRate    float64  `json:"best_hit_rate"`
-	ColdReads      float64  `json:"cold_read_fraction"`
-	Target         float64  `json:"target_hit_rate"`
-	Curves         []Curve  `json:"curves"`
-	Live           *Live    `json:"live,omitempty"`
-	Warnings       []string `json:"warnings,omitempty"`
+	NoTTLFootprint int64   `json:"footprint_ignoring_ttl_bytes"`
+	BestHitRate    float64 `json:"best_hit_rate"`
+	BestHigh       float64 `json:"best_hit_rate_high"`
+	// ColdReads and WarmReads are the shares of counted reads that were the
+	// first of their key in the trace and missed or hit on the traced server.
+	ColdReads float64  `json:"cold_read_fraction"`
+	WarmReads float64  `json:"warm_read_fraction"`
+	Target    float64  `json:"target_hit_rate"`
+	Curves    []Curve  `json:"curves"`
+	Live      *Live    `json:"live,omitempty"`
+	Warnings  []string `json:"warnings,omitempty"`
 }
 
 func (o Options) defaults() Options {
@@ -128,11 +139,12 @@ type survey struct {
 	rate          float64 // chosen, relative to the full key space
 	first, last   int64
 	meta          trace.Meta
+	survey        *stream.Survey
 }
 
 // scan makes the first pass: it counts events and picks the sample rate. It
 // holds at most maxKeys keys by halving its own rate as it fills up.
-func scan(open Source, maxKeys int, forced float64) (*survey, error) {
+func scan(open Source, maxKeys int, forced float64, window int64) (*survey, error) {
 	r, err := open()
 	if err != nil {
 		return nil, err
@@ -140,7 +152,10 @@ func scan(open Source, maxKeys int, forced float64) (*survey, error) {
 	defer r.Close()
 	s := &survey{meta: r.Meta, first: math.MinInt64}
 	rate := 1.0
-	seen := map[uint64]struct{}{}
+	if forced > 0 {
+		rate, maxKeys = min(forced, 1), math.MaxInt
+	}
+	s.survey = stream.NewSurvey(window)
 	var e trace.Event
 	for {
 		if err := r.Next(&e); err == io.EOF {
@@ -156,19 +171,16 @@ func scan(open Source, maxKeys int, forced float64) (*survey, error) {
 		if e.Op == trace.OpRead {
 			s.reads++
 		}
-		if e.Op == trace.OpFlush || !trace.Sampled(e.Key, rate) {
+		if e.Op != trace.OpFlush && !trace.Sampled(e.Key, rate) {
 			continue
 		}
-		seen[e.Key] = struct{}{}
-		for len(seen) > maxKeys {
+		s.survey.Observe(&e)
+		for s.survey.Len() > maxKeys {
 			rate /= 2
-			for k := range seen {
-				if !trace.Sampled(k, rate) {
-					delete(seen, k)
-				}
-			}
+			s.survey.Thin(rate)
 		}
 	}
+	s.survey.Finish()
 	if s.events == 0 {
 		return nil, errors.New("the trace has no events")
 	}
@@ -177,10 +189,7 @@ func scan(open Source, maxKeys int, forced float64) (*survey, error) {
 	}
 	captured := s.meta.SampleRate()
 	s.rate = min(rate, captured)
-	s.keys = int64(float64(len(seen)) / s.rate)
-	if forced > 0 {
-		s.rate = min(forced, captured)
-	}
+	s.keys = int64(float64(s.survey.Len()) / s.rate)
 	return s, nil
 }
 
@@ -268,7 +277,9 @@ func pass(open Source, sopt stream.Options, warmAt int64, parallel int, sims []*
 		}
 		if warmed && out.Op == trace.OpRead {
 			st.reads++
-			if out.Cold {
+			if out.Warm {
+				st.warm++
+			} else if out.Cold && !out.Absent {
 				st.cold++
 			}
 		}
@@ -294,7 +305,7 @@ func pass(open Source, sopt stream.Options, warmAt int64, parallel int, sims []*
 }
 
 type passStats struct {
-	reads, cold            int64 // sampled, after warm-up
+	reads, cold, warm      int64 // sampled, after warm-up
 	readsBefore, fullReads int64 // all reads
 	warmTime               int64 // when counting began, on the server's clock
 }
@@ -311,10 +322,14 @@ func (st *passStats) hitRate(s sim.Stats, rate float64) float64 {
 	return min(max((float64(s.Hits)+want-got)/want, 0), 1)
 }
 
+func share(n int64, s sim.Stats) float64 {
+	return float64(n) / float64(max(s.Hits+s.Misses, 1))
+}
+
 // Run analyses a trace.
 func Run(open Source, opt Options) (*Result, error) {
 	opt = opt.defaults()
-	sv, err := scan(open, opt.MaxKeys, opt.SampleRate)
+	sv, err := scan(open, opt.MaxKeys, opt.SampleRate, opt.RefillWindow)
 	if err != nil {
 		return nil, err
 	}
@@ -326,6 +341,7 @@ func Run(open Source, opt Options) (*Result, error) {
 	captured := sv.meta.SampleRate()
 	sopt := stream.Options{
 		Memory: mem, RefillWindow: opt.RefillWindow, Speed: opt.Speed,
+		Survey: sv.survey, ColdStart: opt.ColdStart,
 		NoLiveEvictions: evictedKnown && liveEvicted == 0,
 		// The trace already holds only the captured fraction, and samples nest.
 		SampleRate: sv.rate,
@@ -337,7 +353,8 @@ func Run(open Source, opt Options) (*Result, error) {
 		return v
 	}
 	base := sim.Config{
-		Memory: mem, SampleRate: sv.rate, IgnoreTTL: opt.IgnoreTTL, Seed: opt.Seed,
+		WarmSize: warmSize(sv.meta),
+		Memory:   mem, SampleRate: sv.rate, IgnoreTTL: opt.IgnoreTTL, Seed: opt.Seed,
 		Samples:         setting(opt.Samples, "maxmemory_samples"),
 		LFULogFactor:    setting(opt.LFULogFactor, "lfu_log_factor"),
 		LFUDecayMinutes: setting(opt.LFUDecayMinutes, "lfu_decay_time"),
@@ -364,8 +381,10 @@ func Run(open Source, opt Options) (*Result, error) {
 		Footprint: unl.Stats.PeakMemory, NoTTLFootprint: noTTL.Stats.PeakMemory,
 		BestHitRate: st.hitRate(unl.Stats, rel),
 	}
+	res.BestHigh = min(res.BestHitRate+share(unl.Stats.MaybeHits, unl.Stats), 1)
 	if st.reads > 0 {
 		res.ColdReads = float64(st.cold) / float64(st.reads)
+		res.WarmReads = float64(st.warm) / float64(st.reads)
 	}
 
 	sizes := opt.Sizes
@@ -407,6 +426,8 @@ func Run(open Source, opt Options) (*Result, error) {
 			i++
 			c.Points = append(c.Points, Point{
 				MaxMemory: size, HitRate: st.hitRate(s, rel),
+				Low:      max(st.hitRate(s, rel)-share(s.MaybeMisses, s), 0),
+				High:     min(st.hitRate(s, rel)+share(s.MaybeHits, s), 1),
 				Evicted:  int64(float64(s.Evicted) / sv.rate),
 				Rejected: int64(float64(s.Rejected) / sv.rate),
 				RawHits:  s.Hits, RawReads: s.Hits + s.Misses,
@@ -421,6 +442,27 @@ func Run(open Source, opt Options) (*Result, error) {
 	}
 	res.warn(a, sv, opt)
 	return res, nil
+}
+
+// warmSize is the memory the traced server had for the keys it held.
+func warmSize(m trace.Meta) int64 {
+	limit, _ := m.Float("live_maxmemory")
+	evicted, known := m.Float("live_evicted_keys")
+	// A server that evicted was at its limit; one that did not held everything
+	// in what it used.
+	if used, ok := m.Float("live_used_memory"); ok && (limit == 0 || known && evicted == 0 && used < limit) {
+		return int64(used)
+	}
+	return int64(limit)
+}
+
+// Survey reads a whole trace for stream.Options, with every key.
+func Survey(open Source, window int64) (*stream.Survey, error) {
+	sv, err := scan(open, math.MaxInt, 1, window)
+	if err != nil {
+		return nil, err
+	}
+	return sv.survey, nil
 }
 
 // Sizes spaces n sizes geometrically from 2% of the footprint to just over it.
@@ -471,8 +513,11 @@ func liveFrom(m trace.Meta, from int64) *Live {
 
 func (r *Result) warn(a *stream.Annotator, sv *survey, opt Options) {
 	add := func(f string, v ...any) { r.Warnings = append(r.Warnings, fmt.Sprintf(f, v...)) }
-	if r.ColdReads > 0.05 {
-		add("%.0f%% of counted reads were the first sight of their key and count as misses. If those keys were already cached, the true hit rate is up to that much higher: capture for longer.", r.ColdReads*100)
+	if ev, ok := sv.meta.Float("live_evicted_keys"); r.ColdReads > 0.02 && !(ok && ev == 0) {
+		add("%.0f%% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.", r.ColdReads*100)
+	}
+	if r.WarmReads > 0.05 {
+		add("%.0f%% of counted reads were the first of their key and hit something cached before the recording. Whether a smaller cache would have held it is an estimate: record for longer to rely on sizes below your current one.", r.WarmReads*100)
 	}
 	if r.SampledKeys < 5000 && r.SampleRate < 1 {
 		add("only %d keys were simulated; raise the sample rate for a steadier estimate.", r.SampledKeys)

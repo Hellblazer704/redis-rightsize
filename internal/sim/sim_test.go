@@ -293,3 +293,40 @@ func BenchmarkApply(b *testing.B) {
 		})
 	}
 }
+
+func TestWarmReads(t *testing.T) {
+	warm := stream.Event{Time: 1, Op: trace.OpRead, ID: 1, Bytes: 100, Refill: true, Warm: true, WarmTTL: 5}
+	doubt := stream.Event{Time: 1, Op: trace.OpRead, ID: 1, Bytes: 100, Refill: true, Doubt: true}
+	for _, c := range []struct {
+		name       string
+		size, live int64
+		filled     bool
+		ev         stream.Event
+		want       Stats
+	}{
+		{"larger than the live server", 1000, 1000, true, warm, Stats{Hits: 1}},
+		{"smaller and already full", 1000, 2000, true, warm, Stats{Misses: 1}},
+		{"smaller but not yet full", 1000, 2000, false, warm, Stats{Hits: 1, MaybeMisses: 1}},
+		{"unlimited", 0, 2000, false, warm, Stats{Hits: 1}},
+		{"missed, larger", 3000, 2000, false, doubt, Stats{Misses: 1, MaybeHits: 1}},
+		{"missed, same size", 2000, 2000, false, doubt, Stats{Misses: 1}},
+	} {
+		s := New(Config{Policy: AllKeysLRU, Memory: payload, MaxMemory: c.size, WarmSize: c.live})
+		if c.filled {
+			for i := range uint32(20) {
+				w := write(0, 100+i, 0)
+				s.Apply(&w)
+			}
+		}
+		s.StartCounting()
+		s.Apply(&c.ev)
+		got := Stats{Hits: s.Stats.Hits, Misses: s.Stats.Misses, MaybeHits: s.Stats.MaybeHits, MaybeMisses: s.Stats.MaybeMisses}
+		if got != c.want {
+			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
+		}
+	}
+	s := play(Config{Policy: AllKeysLRU, Memory: payload}, []stream.Event{warm, literalRead(10_000, 1)})
+	if s.Stats.Hits != 1 {
+		t.Errorf("a warm key outlived its time to live: %+v", s.Stats)
+	}
+}

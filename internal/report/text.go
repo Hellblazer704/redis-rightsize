@@ -33,6 +33,21 @@ func Bytes(n int64) string {
 
 func pct(v float64) string { return fmt.Sprintf("%.2f%%", v*100) }
 
+// doubt describes how far off a point could be because of what was cached
+// before the recording, or nothing if that is below half a point.
+func doubt(p *analyze.Point) string {
+	low, high := p.HitRate-p.Low >= 0.005, p.High-p.HitRate >= 0.005
+	switch {
+	case low && high:
+		return pct(p.Low) + " to " + pct(p.High)
+	case low:
+		return "at least " + pct(p.Low)
+	case high:
+		return "at most " + pct(p.High)
+	}
+	return ""
+}
+
 const barWidth = 40
 
 // Text writes an analysis for a terminal.
@@ -42,7 +57,11 @@ func Text(out io.Writer, r *analyze.Result) error {
 	if r.SampleRate < 1 {
 		fmt.Fprintf(w, " (simulating %d, a %.3g%% sample)", r.SampledKeys, r.SampleRate*100)
 	}
-	fmt.Fprintf(w, "\nWith unlimited memory: %s hit rate, %s peak", pct(r.BestHitRate), Bytes(r.Footprint))
+	upTo := ""
+	if r.BestHigh-r.BestHitRate >= 0.005 {
+		upTo = " (at most " + pct(r.BestHigh) + ")"
+	}
+	fmt.Fprintf(w, "\nWith unlimited memory: %s hit rate%s, %s peak", pct(r.BestHitRate), upTo, Bytes(r.Footprint))
 	if float64(r.NoTTLFootprint) > float64(r.Footprint)*1.02 {
 		fmt.Fprintf(w, " (%s if nothing expired)", Bytes(r.NoTTLFootprint))
 	}
@@ -60,8 +79,11 @@ func Text(out io.Writer, r *analyze.Result) error {
 			p := &c.Points[i]
 			n := int(p.HitRate*barWidth + 0.5)
 			mark := ""
+			if d := doubt(p); d != "" {
+				mark = "  (" + d + ")"
+			}
 			if c.Recommended != nil && p.MaxMemory == c.Recommended.MaxMemory {
-				mark = "  <- smallest that keeps " + pct(r.Target)
+				mark += "  <- smallest that keeps " + pct(r.Target)
 			}
 			if p.Rejected > 0 {
 				mark += fmt.Sprintf("  (%d writes refused)", p.Rejected)

@@ -114,7 +114,7 @@ func runCapture(ctx context.Context, fs *flag.FlagSet, args []string, errOut io.
 	file := fs.String("o", "trace.csv.gz", "output file")
 	rate := fs.Float64("sample", 1, "fraction of keys to record, chosen by hash")
 	maxEvents := fs.Int64("max-events", 50_000_000, "stop after this many events (0 for no limit)")
-	probes := fs.Int("probe-rate", 500, "most MEMORY USAGE calls per second (0 to disable)")
+	probes := fs.Int("probe-rate", capture.DefaultProbeRate, "most keys per second to ask for size and expiry (0 to disable)")
 	backlog := fs.Int64("max-backlog-mb", 64, "stop if the server buffers more than this for us")
 	if _, err := parse(fs, args, 0); err != nil {
 		return err

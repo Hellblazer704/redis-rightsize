@@ -42,7 +42,8 @@ const (
 	// OpFlush empties the keyspace.
 	OpFlush
 	// OpSize is not a command. It records the footprint that MEMORY USAGE
-	// reported for a key; ValueLen holds the total bytes.
+	// reported for a key; ValueLen holds the total bytes, or 0 if there was no
+	// such key. TTL is what PTTL reported: 0 means it was not asked.
 	OpSize
 )
 

@@ -51,6 +51,37 @@ The annotator handles this once, ahead of the simulations:
 `-on-miss trace` turns this off, for caches that are filled by something other
 than their readers.
 
+## Keys cached before the recording
+
+A recording normally starts on a server that is already full. The first read of a
+key may hit something the trace never saw written, and whether it did shows only
+afterwards. So `analyze` reads the whole trace once to settle it, before simulating:
+
+- A first read with no write after it was a hit. So was one followed by a write much
+  later than refills usually take, with other reads in between.
+- `capture` asks MEMORY USAGE and PTTL about keys that were read and then left alone
+  for a quarter of a second. If there is no such key, its reads miss at every size.
+  If only some keys were checked, the same share of the rest is taken as missing.
+- If PTTL was not asked, the next refill bounds the expiry. The key expired or was
+  evicted before it.
+
+Then each simulation decides whether *it* would have held the key:
+
+| First read on the recorded server | Same size or larger | Smaller |
+|---|---|---|
+| Hit | Hit | Hit until the simulated cache has filled, then a miss |
+| Miss | Miss, but possibly a hit if larger and the server evicts | Miss |
+
+A smaller cache that has filled up holds only keys used since the recording began, so
+an older one would have gone first. That argument is exact for LRU and approximate
+for the other policies.
+
+The cells that involve a guess are counted, and reported as the range around a
+prediction ("at most", "at least"). The widest is above the size of a server that
+was evicting: the trace cannot say which of its misses a larger cache would have kept.
+
+`validate` starts its servers empty, so it predicts for empty caches too.
+
 ## Memory
 
 Redis enforces `maxmemory` against `used_memory`. The model adds up:
@@ -107,3 +138,5 @@ time_us,op,key,key_len,value_len,ttl_ms
 
 `op` is one of read, write, update, delete, expire, persist and flush. `write`
 takes the suffixes `-int`, `-nx` and `-xx`. A `ttl_ms` of -1 keeps the current expiry.
+`capture` also writes `size`: the bytes MEMORY USAGE reported, or 0 for no such key,
+and the milliseconds left according to PTTL, or -1 for no expiry.

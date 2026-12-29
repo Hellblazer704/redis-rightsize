@@ -6,12 +6,10 @@ see what your hit rate would be at every `maxmemory`, before you change anything
 [![ci](https://github.com/Hellblazer704/redis-rightsize/actions/workflows/ci.yml/badge.svg)](https://github.com/Hellblazer704/redis-rightsize/actions/workflows/ci.yml)
 
 > [!WARNING]
-> **Known issue in v0.1.0: do not trust its predictions for a Redis that was already
-> running when you started recording.** Keys cached before the recording are treated
-> as if they did not exist, so predicted hit rates come out far too low. In one test
-> v0.1.0 predicted 39.5% where the server measured 74.5%. The 124 accuracy comparisons
-> below all start from an empty cache, so they do not cover this case. A fix is in
-> progress for v0.1.1. A large gap on the "check" line is a sign of this bug.
+> **Do not use v0.1.0.** For a Redis that was already running when you started recording,
+> its predicted hit rates are far too low: in one test 39.5% where the server measured
+> 74.5%. Its accuracy checks all started from an empty cache and missed this. It is fixed
+> from v0.1.1; `redis-rightsize version` prints yours.
 
 ```console
 $ redis-rightsize capture -url redis://cache:6379 -duration 60s
@@ -72,6 +70,28 @@ the same.
 
 ## How accurate is it?
 
+### On servers already in use
+
+This is how the tool is meant to be run. A live cache-aside application ran against five
+real servers of 6 to 96 MB. The 24 MB one was recorded for a minute after 45 seconds of use,
+and the prediction for every size was compared with what each server had counted.
+Six scenarios, including deletes, keys that do not exist, read-modify-write, no TTLs, and LFU:
+
+| Predicted size | Comparisons | Mean error | Worst |
+|---|---:|---:|---:|
+| Up to the recorded server's, or any size if it was not evicting | 19 | 0.23 | 0.68 |
+| Larger, when the recorded server was evicting | 10 | 4.83 | 8.73 |
+
+Errors are in percentage points of hit rate. The second row is a limit of the method. A
+recording of a server that evicts cannot show which of its misses a larger cache would
+have kept, so predictions above its size come out too low. The output marks them with an
+upper bound, such as `72.09% (at most 94.18%)`, and all 10 measurements fell inside. So trust this
+tool to tell you how far you can **shrink**. To learn what **growing** would bring, read the
+prediction as the least you would get, or raise `maxmemory` first and record then. Raw results:
+[warmstart.txt](docs/benchmarks/warmstart.txt).
+
+### The cache model on its own
+
 Each prediction was compared with a real `redis-server` that was given the same requests,
 `maxmemory` and policy: 124 comparisons over 9 runs. The mean absolute error is **0.22
 percentage points** of hit rate and the worst is 1.00. 109 of the 124 are within half a
@@ -105,8 +125,9 @@ removed in turn:
 
 What this does and does not show:
 
-- It tests the cache model. Both sides use the same rule for which misses get reloaded, so
-  it does not test that rule against your application. The check line in `analyze` does.
+- It tests the cache model only. Both sides start empty and use the same rule for which misses
+  get reloaded. The test above covers the rest, and the check line in `analyze` covers your
+  own application.
 - Time was compressed for the Twitter traces, by 3, 5 and 5,000 times, with TTLs divided by
   the same factor for both sides.
 - Runs with over 200,000 keys were predicted from a sample of the keys, as they would be for you.
@@ -153,7 +174,8 @@ redis-rightsize analyze trace.csv.gz -html report.html -json result.json
 
 All eight Redis eviction policies are supported. If the trace came from `capture`, the
 output opens with a check: what the model predicts for your current setting, next to
-what your server reported. If those two are far apart, record for longer.
+what your server reported. If those two are more than a few points apart, do not rely on the
+rest: please [open an issue](https://github.com/Hellblazer704/redis-rightsize/issues).
 
 **Validate.**
 
@@ -171,7 +193,7 @@ This starts private servers on unix sockets. It never touches yours.
 
 ```mermaid
 flowchart LR
-  R[(Live Redis)] -- "MONITOR, MEMORY USAGE" --> C[capture]
+  R[(Live Redis)] -- "MONITOR, MEMORY USAGE, PTTL" --> C[capture]
   C -- "hashed keys, sizes, TTLs" --> T[/Trace/]
   T --> A[Work out which writes were refills]
   A --> S["One simulated Redis per size and policy, in parallel"]
@@ -229,9 +251,12 @@ already at full CPU. Plan for the second.
 
 ## Known limitations
 
-- A short recording sees many keys for the first time and counts those reads as misses.
-  The output warns when this matters. Aim for a window several times longer than a
-  typical key goes between reads.
+- Predictions above the size of a server that was evicting are lower bounds, with a range
+  that can be wide (see [above](#on-servers-already-in-use)). A longer recording narrows it.
+- LFU access counts from before the recording are unknown, so `allkeys-lfu` is simulated as if
+  every key were new.
+- `capture` calls PTTL, which Redis includes in `keyspace_hits` and `keyspace_misses`. Expect up to
+  500 extra a second on your dashboards while it runs, or set `-probe-rate 0` for less accuracy.
 - One trace covers one node. Run it per shard in a cluster.
 - Hashes, lists, sets and streams are sized once with `MEMORY USAGE`; growth after that is
   not tracked. Hit rate is per key, not per field.

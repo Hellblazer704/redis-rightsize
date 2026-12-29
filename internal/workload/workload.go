@@ -51,7 +51,7 @@ func Generate(s Spec, emit func(*trace.Event) error) error {
 		cdf[i] = sum
 	}
 	step := 1e6 / float64(s.Rate)
-	seen := make([]bool, s.Keys)
+	cached := make([]int64, s.Keys) // when each key expires, 0 if not cached
 	scanKey := uint64(s.Keys)
 	n := 0
 	attrs := func(id uint64) (trace.Event, *rand.Rand) {
@@ -61,28 +61,33 @@ func Generate(s Spec, emit func(*trace.Event) error) error {
 		e := trace.Event{Key: trace.Mix(id + 1), KeyLen: uint32(12 + r.IntN(28)), ValueLen: uint32(min(max(size, 1), 64<<10))}
 		return e, r
 	}
-	access := func(id uint64, known, write bool) error {
+	access := func(id uint64, slot *int64, write bool) error {
 		e, r := attrs(id)
 		e.Time = int64(float64(n) * step)
 		n++
 		if !write {
 			rd := e
 			rd.Op, rd.ValueLen = trace.OpRead, 0
-			if err := emit(&rd); err != nil || known {
+			// The trace is what a cache without a memory limit would see, so a read
+			// is followed by a refill the first time and after each expiry.
+			if err := emit(&rd); err != nil || *slot != 0 && e.Time/1000 <= *slot/1000 {
 				return err
 			}
-			// Later refills are implied; the first one tells the trace the size.
 		}
 		e.Op = trace.OpWrite
 		if len(s.TTLs) > 0 {
 			e.TTL = s.TTLs[r.IntN(len(s.TTLs))]
+		}
+		*slot = math.MaxInt64
+		if e.TTL > 0 {
+			*slot = e.Time + e.TTL*1000
 		}
 		return emit(&e)
 	}
 	for i := 0; i < s.Requests; i++ {
 		if s.ScanEvery > 0 && i > 0 && i%s.ScanEvery == 0 {
 			for range s.ScanLen {
-				if err := access(scanKey, false, false); err != nil {
+				if err := access(scanKey, new(int64), false); err != nil {
 					return err
 				}
 				scanKey++
@@ -90,10 +95,9 @@ func Generate(s Spec, emit func(*trace.Event) error) error {
 		}
 		id := sort.SearchFloat64s(cdf, rng.Float64()*sum)
 		id = min(id, s.Keys-1)
-		if err := access(uint64(id), seen[id], rng.Float64() < s.WriteFraction); err != nil {
+		if err := access(uint64(id), &cached[id], rng.Float64() < s.WriteFraction); err != nil {
 			return err
 		}
-		seen[id] = true
 	}
 	return nil
 }
@@ -107,11 +111,23 @@ func ImportTwitter(r io.Reader, emit func(*trace.Event) error) (skipped int, err
 	sc.Buffer(make([]byte, 0, 1<<16), 1<<20)
 	var second []trace.Event
 	cur := int64(math.MinInt64)
+	seen := map[uint64]bool{}
 	flush := func() error {
 		for i := range second {
 			second[i].Time = cur*1_000_000 + int64(i)*1_000_000/int64(len(second))
-			if err := emit(&second[i]); err != nil {
+			e := &second[i]
+			if err := emit(e); err != nil {
 				return err
+			}
+			if !seen[e.Key] {
+				seen[e.Key] = true
+				if e.Op == trace.OpRead && e.ValueLen == 0 {
+					// Say that this first read missed; otherwise a read that no write
+					// follows is taken for a hit.
+					if err := emit(&trace.Event{Time: e.Time, Key: e.Key, KeyLen: e.KeyLen, Op: trace.OpSize}); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		second = second[:0]

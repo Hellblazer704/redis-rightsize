@@ -1,0 +1,42 @@
+cache-aside (check line: predicted 69.56%, server 69.43%)
+    6 MB  predicted  50.13%  (50.13 to 50.13)  measured  50.42%  error  -0.29
+   12 MB  predicted  60.75%  (60.75 to 60.75)  measured  60.66%  error  +0.09
+   24 MB  predicted  69.55%  (69.55 to 69.55)  measured  69.69%  error  -0.14
+   48 MB  predicted  72.09%  (72.09 to 94.18)  measured  76.35%  error  -4.26
+   96 MB  predicted  72.09%  (72.09 to 94.18)  measured  76.35%  error  -4.26
+  warning: 22% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.
+with deletes and missing keys (check line: predicted 64.67%, server 64.59%)
+    6 MB  predicted  46.50%  (46.50 to 46.50)  measured  46.75%  error  -0.24
+   12 MB  predicted  56.44%  (56.44 to 56.44)  measured  56.40%  error  +0.04
+   24 MB  predicted  64.65%  (64.65 to 64.65)  measured  65.01%  error  -0.37
+   48 MB  predicted  66.34%  (66.34 to 87.81)  measured  70.08%  error  -3.73
+   96 MB  predicted  66.34%  (66.34 to 87.81)  measured  70.07%  error  -3.72
+  warning: 21% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.
+with read-modify-write (check line: predicted 69.56%, server 70.02%)
+    6 MB  predicted  50.11%  (50.11 to 50.11)  measured  50.51%  error  -0.40
+   12 MB  predicted  60.76%  (60.76 to 60.76)  measured  61.12%  error  -0.36
+   24 MB  predicted  69.56%  (69.56 to 69.56)  measured  70.24%  error  -0.68
+   48 MB  predicted  72.09%  (72.09 to 94.25)  measured  77.03%  error  -4.95
+   96 MB  predicted  72.09%  (72.09 to 94.25)  measured  77.03%  error  -4.95
+  warning: 22% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.
+no TTLs (check line: predicted 73.48%, server 72.99%)
+    6 MB  predicted  50.65%  (50.65 to 50.65)  measured  50.95%  error  -0.30
+   12 MB  predicted  61.96%  (61.96 to 61.96)  measured  61.97%  error  -0.01
+   24 MB  predicted  73.44%  (73.44 to 73.44)  measured  73.55%  error  -0.12
+   48 MB  predicted  78.26%  (78.26 to 100.00)  measured  85.45%  error  -7.19
+   96 MB  predicted  78.26%  (78.26 to 100.00)  measured  86.98%  error  -8.73
+  warning: 22% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.
+recorded without a memory limit (check line: predicted 76.21%, server 76.32%)
+    6 MB  predicted  50.17%  (50.17 to 50.17)  measured  50.32%  error  -0.15
+   12 MB  predicted  60.73%  (60.73 to 60.73)  measured  60.61%  error  +0.12
+   48 MB  predicted  76.21%  (76.21 to 76.21)  measured  76.35%  error  -0.14
+   96 MB  predicted  76.21%  (76.21 to 76.21)  measured  76.35%  error  -0.14
+allkeys-lfu (check line: predicted 70.91%, server 70.26%)
+    6 MB  predicted  54.02%  (54.02 to 54.02)  measured  54.64%  error  -0.63
+   12 MB  predicted  62.21%  (62.21 to 62.21)  measured  62.32%  error  -0.11
+   24 MB  predicted  70.87%  (70.87 to 70.87)  measured  70.85%  error  +0.02
+   48 MB  predicted  73.07%  (73.07 to 94.23)  measured  76.35%  error  -3.27
+   96 MB  predicted  73.07%  (73.07 to 94.23)  measured  76.35%  error  -3.28
+  warning: 21% of counted reads were the first of their key and missed on the recorded server. A larger cache might still have held some of those keys, so above your current size the hit rate could be up to that much higher: record for longer.
+sizes the recording covers: 19 comparisons, mean absolute error 0.23 points, worst 0.68; 19 within a point of the predicted range
+larger sizes than a server that evicted: 10 comparisons, mean absolute error 4.83 points, worst 8.73; 10 within a point of the predicted range

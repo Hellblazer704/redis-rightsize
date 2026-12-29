@@ -96,7 +96,33 @@ refill, and only applies where that read missed. Once a key's size and TTL are k
 miss anywhere can refill it. The opposite case needs care too: an application that asks
 again and again for a key that does not exist must not be given one.
 
+## Every test started from an empty server
+
+Version 0.1.0 had 124 comparisons with real servers, a mean error of 0.22 points, and a bug
+that made it useless for its main purpose. A review found it by doing what a user would:
+recording a server that had been running for a while. The tool predicted a 39.5% hit rate. The
+server had measured 74.5%.
+
+A key cached before the recording is read, hits, and no `SET` follows. The rule for keys that
+do not exist at the origin was "two reads that miss with no write between them", and the
+annotator took the first of those reads for a miss, because it had never seen the key. From
+then on the key could not hit at any size.
+
+No test could catch it. The live test began recording before the first request, and
+`validate` compares two empty caches that share the same rules. The accuracy numbers were
+true, and did not cover the normal case. The check line in the output did: it showed 39%
+next to 75%. The README explained a gap there as a recording that was too short.
+
+`scripts/warmstart` now runs a live application on servers of five sizes, records one of them
+after it has been in use for 45 seconds, and compares all five. Up to the size of the
+recorded server, the predictions average 0.23 points off. Above it there is a real limit: if
+the server was evicting, its trace does not say which misses a larger cache would have kept.
+The predictions there were too low by up to 8.7 points, so the output gives a range.
+
 ## What is still wrong
+
+- `allkeys-lfu` starts with fresh access counts, as if every key were new. On a server that has
+  been running for hours, the counts would differ.
 
 - `allkeys-lfu` predictions lean high, by up to a point. Redis's counters decay on
   wall-clock minutes, and a replay cannot start on the trace's minute without waiting for it. That

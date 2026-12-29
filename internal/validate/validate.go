@@ -55,6 +55,8 @@ type Result struct {
 	MaxAbsError  float64            `json:"max_absolute_error"`
 	AblationMAE  map[string]float64 `json:"ablation_mean_absolute_error,omitempty"`
 	AblationMax  map[string]float64 `json:"ablation_max_absolute_error,omitempty"`
+
+	survey *stream.Survey
 }
 
 // Ablation names.
@@ -76,11 +78,16 @@ func Run(ctx context.Context, open analyze.Source, opt Options) (*Result, error)
 		return nil, fmt.Errorf("calibrate: %w", err)
 	}
 	opt.Analyze.Memory = &mem
+	opt.Analyze.ColdStart = true // as the servers do
 	pred, err := analyze.Run(open, opt.Analyze)
 	if err != nil {
 		return nil, err
 	}
-	res := &Result{RedisVersion: probe.Version, Speed: max(opt.Analyze.Speed, 1), SampleRate: pred.SampleRate, Memory: mem, Analysis: pred}
+	survey, err := analyze.Survey(open, opt.Analyze.RefillWindow)
+	if err != nil {
+		return nil, err
+	}
+	res := &Result{survey: survey, RedisVersion: probe.Version, Speed: max(opt.Analyze.Speed, 1), SampleRate: pred.SampleRate, Memory: mem, Analysis: pred}
 	for _, c := range pred.Curves {
 		if c.Policy == sim.ExactLRU {
 			return nil, errors.New("exact-lru is not a Redis policy, so it cannot be validated")
@@ -228,7 +235,7 @@ func (r *Result) replayOne(ctx context.Context, open analyze.Source, opt Options
 		return nil, err
 	}
 	defer tr.Close()
-	sopt := stream.Options{Memory: r.Memory, RefillWindow: a.RefillWindow, Speed: a.Speed}
+	sopt := stream.Options{Memory: r.Memory, RefillWindow: a.RefillWindow, Speed: a.Speed, Survey: r.survey, ColdStart: true}
 	return replay.Run(ctx, c, tr, sopt, int64(float64(r.Analysis.Events)*a.Warmup))
 }
 
