@@ -122,6 +122,11 @@ func (a *Annotator) Annotate(in *trace.Event, out *Event) bool {
 	}
 	if !a.any {
 		a.base, a.any = in.Time, true
+		if a.opt.Speed == 1 {
+			// Redis's LRU clock ticks on whole seconds and its LFU decay on whole
+			// minutes. Captured times are wall-clock times, so keep the phase.
+			a.base -= in.Time % 60_000_000
+		}
 	}
 	now := in.Time - a.base
 	if a.opt.Speed != 1 {

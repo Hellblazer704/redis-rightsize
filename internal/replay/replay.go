@@ -65,7 +65,8 @@ func Run(ctx context.Context, c *resp.Conn, r *trace.Reader, opt stream.Options,
 	var ev stream.Event
 	var before map[string]string
 	m := &Measured{}
-	start := time.Now()
+	began := time.Now()
+	var start time.Time
 	for n := int64(0); ; n++ {
 		err := r.Next(&in)
 		if n == warmAt || err == io.EOF && before == nil {
@@ -89,6 +90,14 @@ func Run(ctx context.Context, c *resp.Conn, r *trace.Reader, opt stream.Options,
 			return nil, ctx.Err()
 		}
 		due := time.Duration(ev.Time) * time.Microsecond
+		if start.IsZero() {
+			// Begin at the trace's offset within a second, because Redis's LRU
+			// clock ticks on whole seconds.
+			phase := (due - time.Duration(time.Now().Nanosecond())) % time.Second
+			time.Sleep((phase + time.Second) % time.Second)
+			start = time.Now().Add(-due)
+			began = time.Now()
+		}
 		if wait := due - time.Since(start); wait > 200*time.Microsecond {
 			if err := cl.sync(); err != nil {
 				return nil, err
@@ -115,7 +124,7 @@ func Run(ctx context.Context, c *resp.Conn, r *trace.Reader, opt stream.Options,
 	delta := func(k string) int64 { return field(after, k) - field(before, k) }
 	m.Hits, m.Misses = delta("keyspace_hits"), delta("keyspace_misses")
 	m.Evicted, m.Expired = delta("evicted_keys"), delta("expired_keys")
-	m.UsedMemory, m.Rejected, m.Elapsed = field(after, "used_memory"), cl.rejected, time.Since(start)
+	m.UsedMemory, m.Rejected, m.Elapsed = field(after, "used_memory"), cl.rejected, time.Since(began)
 	return m, nil
 }
 
