@@ -198,7 +198,6 @@ func MemoryFromMeta(m trace.Meta) model.Memory {
 	return mem
 }
 
-
 const batchSize = 4096
 
 // pass streams the trace once through a set of simulations.

@@ -33,9 +33,9 @@ type Spec struct {
 
 // Specs are the workloads used by the benchmark.
 var Specs = map[string]Spec{
-	"zipf": {Name: "zipf", Requests: 2_000_000, Keys: 200_000, Alpha: 0.9, Rate: 40_000, WriteFraction: 0.03, MeanValue: 200, Seed: 1},
-	"scan": {Name: "scan", Requests: 2_000_000, Keys: 150_000, Alpha: 0.9, Rate: 40_000, ScanEvery: 200_000, ScanLen: 60_000, WriteFraction: 0.03, MeanValue: 200, Seed: 2},
-	"ttl":  {Name: "ttl", Requests: 2_000_000, Keys: 300_000, Alpha: 0.8, Rate: 40_000, TTLs: []int64{2_000, 5_000, 15_000, 0}, WriteFraction: 0.03, MeanValue: 200, Seed: 3},
+	"zipf": {Name: "zipf", Requests: 1_000_000, Keys: 100_000, Alpha: 0.9, Rate: 50_000, WriteFraction: 0.03, MeanValue: 200, Seed: 1},
+	"scan": {Name: "scan", Requests: 1_000_000, Keys: 75_000, Alpha: 0.9, Rate: 50_000, ScanEvery: 100_000, ScanLen: 30_000, WriteFraction: 0.03, MeanValue: 200, Seed: 2},
+	"ttl":  {Name: "ttl", Requests: 1_000_000, Keys: 150_000, Alpha: 0.8, Rate: 50_000, TTLs: []int64{1_000, 3_000, 8_000, 0}, WriteFraction: 0.03, MeanValue: 200, Seed: 3},
 }
 
 // Generate writes the workload through emit.
